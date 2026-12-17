@@ -319,3 +319,40 @@ Latest remote state after adding the script:
 - Independent QA remains `needs_review`.
 
 Next action: run the diagnostic script on a Windows machine with Minecraft for Windows installed (and, if possible, on a machine without it), then use the observed AUMID/package-family evidence to finish the adapter design. Only the Minecraft-filtered output is needed.
+
+
+## Session restoration — 2026-12-18 (latest verified)
+
+This section supersedes any earlier "latest remote state" values above.
+
+Repository identity:
+- Project: QQPrisma native Bedrock integration in Prism Launcher.
+- Repository: `mexicanohair2/QQPrisma`.
+- Working branch: `feature/qqprisma-native-bedrock`.
+- Base branch: `develop`.
+- Scope: official Minecraft for Windows discovery and activation only; no third-party launchers, Store/Xbox/licensing bypass, package download, or arbitrary executable launch.
+
+Verified GitHub state:
+- Working branch HEAD: `ee2447da9c4a38948db80f5dc9eea206b297fa9b`.
+- `develop` HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Compare: 13 commits ahead, 0 behind; merge base is `develop`.
+- Six changed paths relative to `develop`: `docs/QQPRISMA_NATIVE_BEDROCK.md`, `launcher/CMakeLists.txt`, `launcher/bedrock/BedrockLauncherService.h`, `tests/BedrockLauncherService_test.cpp`, `tests/CMakeLists.txt`, and `tools/bedrock/Inspect-MinecraftForWindows.ps1`.
+- PR #1: open, Draft, unmerged; head is this branch and base is `develop`. GitHub currently reports mergeable, which does not establish build/test success.
+- The repository's `.github/workflows/build.yml` is configured for `pull_request`, but GitHub returned no workflow runs for this HEAD for either `pull_request` or `push`.
+- Commit status is `pending` with zero status entries. No CI pass is claimed.
+- The GitHub Actions workflow listing endpoint was rejected by the connected GitHub tool as an unsupported URL; the workflow file itself was read successfully.
+- `develop` has not been changed.
+
+Current work state:
+- Platform-neutral Bedrock service interface and Qt test source are present and registered.
+- Read-only AppsFolder diagnostic script is present and was fetched back successfully.
+- Script has not been executed in PowerShell; CMake configure/build and Qt tests have not run.
+- No Windows adapter, edition selector, or actual Bedrock activation is implemented.
+- No task queue/coordinator or always-on worker infrastructure exists in this project checkpoint; none was added merely to satisfy the generic orchestration template.
+- Independent QA: `needs_review`.
+
+Next action:
+1. Obtain the Minecraft-filtered output from `tools/bedrock/Inspect-MinecraftForWindows.ps1` on a real Windows system.
+2. In parallel, obtain a CI run for the current PR head (or run the existing Build workflow manually if repository permissions allow); inspect the actual Windows build/test matrix result.
+3. Only after the Windows AUMID and package-family identity are confirmed, implement the native Shell/COM discovery and activation adapter on this feature branch.
+4. Keep PR #1 Draft and do not merge without explicit user approval.
