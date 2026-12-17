@@ -258,3 +258,39 @@ Next action:
 2. If the code-level approach is sound, prepare a small isolated adapter prototype on the feature branch with no UI integration.
 3. Require Windows runtime evidence before treating detection/launch as implemented.
 4. Keep PR #1 Draft and do not merge without explicit approval.
+
+## Follow-up Win32 package validation research — 2026-12-18
+
+A second official Win32 API review found a useful validation step for an AUMID discovered through AppsFolder:
+
+- `ParseApplicationUserModelId` splits a discovered AUMID into its package family name and package-relative application ID (PRAID).
+- `GetPackagesByPackageFamily` queries packages with a specified package family name for the current user. Microsoft documents it as a desktop-app API in `appmodel.h`, linked from `Kernel32.lib`, with Windows 8 minimum support.
+- Unlike the previously investigated WinRT `PackageManager.FindPackagesForUser` page, the reviewed Win32 API reference does not document a `packageQuery` capability requirement. Do not overstate this as proof of every runtime policy; verify it in the real NSIS/portable process.
+
+This yields a more defensible candidate sequence:
+
+1. Enumerate current-user Start-menu application entries through the documented Shell AppsFolder mechanism.
+2. Read the AUMID from the registered Shell item (the Microsoft AUMID guide demonstrates the item `Path` value).
+3. Parse that AUMID with `ParseApplicationUserModelId`; do not manually split or construct identity strings.
+4. Validate that the returned package family is present for the current user with `GetPackagesByPackageFamily`.
+5. Only then pass the exact discovered AUMID to `IApplicationActivationManager::ActivateApplication`.
+
+The package query API is a validation step, not a discovery mechanism by itself: `GetPackagesByPackageFamily` requires a package family name as input. The AUMID discovery step remains necessary, and the exact Minecraft entry still needs stable-identity validation on a target machine.
+
+### Existing project integration observations
+
+- `launcher/DesktopServices.cpp` already uses `winrt::create_instance<IShellLink>(CLSID_ShellLink)` and `winrt::check_hresult` for a Windows Shell COM object.
+- `launcher/DesktopServices.h` includes `shlobj.h` and `winrt/base.h`.
+- `Launcher_logic` already links `WindowsApp`; its MinGW setup checks for C++/WinRT headers and can use the existing vcpkg C++/WinRT package path.
+- No existing AppsFolder enumeration or `IApplicationActivationManager` implementation was found in the inspected DesktopServices sources.
+- No Qt ActiveQt dependency is currently established by the inspected code. Do not introduce QAxObject solely for this feature.
+
+This makes a native Shell/COM adapter consistent with the project's existing Windows integration style, but does not establish that it compiles or works until built and exercised on Windows.
+
+References:
+- Microsoft `ParseApplicationUserModelId`: https://learn.microsoft.com/en-us/windows/win32/api/appmodel/nf-appmodel-parseapplicationusermodelid
+- Microsoft `GetPackagesByPackageFamily`: https://learn.microsoft.com/en-us/windows/win32/api/appmodel/nf-appmodel-getpackagesbypackagefamily
+- Microsoft Package query API index: https://learn.microsoft.com/en-us/windows/win32/appxpkg/functions
+- Microsoft AUMID discovery guidance: https://learn.microsoft.com/en-us/windows/configuration/find-the-application-user-model-id-of-an-installed-app
+- Existing project COM precedent: `launcher/DesktopServices.cpp` and `launcher/DesktopServices.h`
+
