@@ -75,3 +75,56 @@ QQprisma may keep its own UI preferences per QQprisma user profile, but must not
 5. Integrate the edition selector only after the service can be tested independently.
 
 This document is an architecture checkpoint, not a claim that Bedrock detection or launching is already implemented or tested.
+
+## Verified source-code reconnaissance — 2026-12-18
+
+The following source map was checked against `feature/qqprisma-native-bedrock`. These are existing Prism code paths; no implementation files have been changed yet.
+
+| Concern | Existing source | Verified responsibility |
+|---|---|---|
+| Main window | `launcher/ui/MainWindow.h/.cpp` | Owns the central instance view, selected Java instance, toolbars, actions, selection state, and launch actions. |
+| Main-window layout | `launcher/ui/MainWindow.ui` | Declares the central widget and `horizontalLayout`, plus the main, news, and instance toolbars. |
+| Java instance model | `launcher/InstanceList.h/.cpp` | A `QAbstractListModel` storing `MinecraftInstance` objects; it is not a suitable container for Bedrock installations. |
+| Instance filtering/sorting | `launcher/ui/instanceview/InstanceProxyModel.h/.cpp` | Sorts and filters rows by Java instance properties, including Minecraft version and mod loaders. |
+| Instance presentation | `launcher/ui/instanceview/InstanceView.h/.cpp` | Custom item view with grouped layout, selection, drag/drop, and group-collapse behavior. |
+| Instance drawing | `launcher/ui/instanceview/InstanceDelegate.h/.cpp` | Draws entries by reading `BaseInstance` data and instance-specific roles. |
+| Application services | `launcher/Application.h/.cpp` | Exposes `InstanceList`, settings, accounts, and the Java `launch(MinecraftInstance*)` entry point. |
+| Desktop/OS integration | `launcher/DesktopServices.h/.cpp` | Existing platform wrapper; Windows declarations already include Win32/WinRT headers. |
+| Build registration | `launcher/CMakeLists.txt` | Separates core, Java, launcher/UI and platform-specific source lists. New Bedrock files must be registered in the correct source list. |
+
+### Verified Java interaction path
+
+- `MainWindow` constructs `InstanceView`, connects it to `InstanceProxyModel`, and uses `APPLICATION->instances()` as the source model.
+- Selecting a row resolves its ID back to `MinecraftInstance` and stores it in `m_selectedInstance`.
+- Double-click activation calls `APPLICATION->launch(inst)`.
+- The toolbar Launch action calls `APPLICATION->launch(m_selectedInstance)`.
+- These paths are Java-specific and must remain intact.
+
+### Architectural consequences
+
+1. Do not add Bedrock objects to `InstanceList`: its storage, roles, proxy model and delegate assume Minecraft/Java instance types.
+2. Do not route Bedrock through `Application::launch(MinecraftInstance*)`.
+3. Keep the current Java view/model/selection path intact. Add a separate Bedrock model/service and a separate Bedrock selection state.
+4. The current `InstanceView`, `InstanceProxyModel` and `InstanceDelegate` are not drop-in generic widgets: their implementation reads instance-specific types and roles. Reuse their visual conventions first; only extract shared presentation primitives if a narrow, tested refactor is justified.
+5. A main-window edition switch must explicitly gate Java-only toolbar actions and must not let stale Java selection state trigger a Bedrock action.
+6. The current central layout is a plain horizontal layout containing the Java view. A stacked central content host (or equivalent controlled container) is a plausible integration point, but its final shape should be chosen after inspecting all layout/state restore behavior.
+
+### Immediate implementation sequence
+
+1. Define and test the platform-neutral Bedrock service/result contract without changing Java classes.
+2. Implement Windows detection and app activation behind that contract; verify package/AUMID discovery on a real Windows machine before hard-coding assumptions.
+3. Add a dedicated Bedrock presentation model/view with honest Installed / NotInstalled / Unknown states.
+4. Integrate edition navigation into `MainWindow` while preserving the existing Java model, Java selected-instance state, and launch route.
+5. Add regression tests for Java selection/launch routing and Bedrock detection/activation error handling.
+6. Run the full project build and tests on Windows; use CI for other available build targets.
+
+### Verification limits at this checkpoint
+
+- Repository comparison confirmed the Bedrock branch was 1 commit ahead of `develop`, 0 behind, and that its only difference at the start of this reconnaissance was the architecture document.
+- No Bedrock implementation source files were present in that branch delta.
+- No open Bedrock pull request was found.
+- The connected GitHub integration did not return push workflow runs or combined status entries for the checked `develop` commit. This is not evidence that the branch has passed CI.
+- Source files were inspected remotely. No local Qt build, unit tests, Windows package detection, or real Bedrock launch was run.
+- The exact Windows package identity/AUMID remains a target-machine verification item.
+
+This reconnaissance section records verified code structure, not a claim of implemented functionality.
