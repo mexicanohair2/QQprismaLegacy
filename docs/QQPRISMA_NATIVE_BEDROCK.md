@@ -237,9 +237,9 @@ Base branch: `develop`.
 
 Verified remote state:
 - `develop`: `ca9f06ffbd768a261913b4b8791a84550c901584`.
-- Working branch HEAD: `3dcd216e5dcef46a8f16e3631cf8340532dd8e96`.
-- Compare: 9 commits ahead, 0 behind; merge base equals `develop`.
-- Delta from `develop`: `docs/QQPRISMA_NATIVE_BEDROCK.md`, `launcher/CMakeLists.txt`, `launcher/bedrock/BedrockLauncherService.h`, `tests/BedrockLauncherService_test.cpp`, and `tests/CMakeLists.txt`.
+- Working branch HEAD at the initial restoration: `3dcd216e5dcef46a8f16e3631cf8340532dd8e96` (superseded by the latest checkpoint below).
+- Compare at the initial restoration: 9 commits ahead, 0 behind; merge base equals `develop` (superseded by the latest checkpoint below).
+- Delta at the initial restoration: `docs/QQPRISMA_NATIVE_BEDROCK.md`, `launcher/CMakeLists.txt`, `launcher/bedrock/BedrockLauncherService.h`, `tests/BedrockLauncherService_test.cpp`, and `tests/CMakeLists.txt` (the read-only Windows diagnostic script was added afterward).
 - PR #1 is open, Draft, unmerged, and targets `develop`: https://github.com/mexicanohair2/QQPrisma/pull/1
 - GitHub reports the PR as mergeable, but this is not a substitute for CI or independent review.
 - No push workflow runs were returned for the current HEAD. Commit status is `pending` with zero status entries. No CI pass is claimed.
@@ -294,3 +294,28 @@ References:
 - Microsoft AUMID discovery guidance: https://learn.microsoft.com/en-us/windows/configuration/find-the-application-user-model-id-of-an-installed-app
 - Existing project COM precedent: `launcher/DesktopServices.cpp` and `launcher/DesktopServices.h`
 
+
+
+## Diagnostic script checkpoint — 2026-12-18
+
+Added `tools/bedrock/Inspect-MinecraftForWindows.ps1` on the feature branch.
+
+Purpose and safety:
+- Read-only inspection of the current user's Shell AppsFolder entries whose display names contain Minecraft.
+- Prints each matching Shell item's `Path` as the candidate AUMID and parses its package-family portion for display only.
+- Optionally cross-checks the family name against `Get-AppxPackage -Name '*Minecraft*'` for the current user; it does not use `-AllUsers`.
+- Does not launch applications, modify package state, access game files, or change user data.
+- It is a diagnostic aid only. Production code must use `ParseApplicationUserModelId` and check API return codes rather than parsing the AUMID string manually.
+- The script has been read back from GitHub and statically inspected for its intended read-only behavior. It has not been executed in Windows PowerShell, so syntax/runtime validation remains outstanding.
+
+Latest remote state after adding the script:
+- Working branch HEAD: `8c4c99eea9ebe7ee550dcf6e7a6982e3379d2117`.
+- `develop` remains `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Compare: 12 commits ahead, 0 behind.
+- Changed paths from `develop`: `docs/QQPRISMA_NATIVE_BEDROCK.md`, `launcher/CMakeLists.txt`, `launcher/bedrock/BedrockLauncherService.h`, `tests/BedrockLauncherService_test.cpp`, `tests/CMakeLists.txt`, and `tools/bedrock/Inspect-MinecraftForWindows.ps1`.
+- PR #1 remains open, Draft, unmerged, and points to this HEAD.
+- No push workflow runs were returned for this HEAD.
+- No Windows runtime or PowerShell test was run.
+- Independent QA remains `needs_review`.
+
+Next action: run the diagnostic script on a Windows machine with Minecraft for Windows installed (and, if possible, on a machine without it), then use the observed AUMID/package-family evidence to finish the adapter design. Only the Minecraft-filtered output is needed.
