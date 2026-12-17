@@ -356,3 +356,52 @@ Next action:
 2. In parallel, obtain a CI run for the current PR head (or run the existing Build workflow manually if repository permissions allow); inspect the actual Windows build/test matrix result.
 3. Only after the Windows AUMID and package-family identity are confirmed, implement the native Shell/COM discovery and activation adapter on this feature branch.
 4. Keep PR #1 Draft and do not merge without explicit user approval.
+
+
+## Session restoration — 2026-12-18 (superseding checkpoint)
+
+This entry supersedes the earlier restoration block above. The previous checkpoint's HEAD was stale; the branch itself had not changed, but the documentation checkpoint commit had advanced.
+
+### Verified repository state
+- Project: QQPrisma native Bedrock integration in Prism Launcher.
+- Repository: `mexicanohair2/QQPrisma`.
+- Working branch: `feature/qqprisma-native-bedrock`.
+- Base branch: `develop`.
+- Working branch HEAD: `348a383117f6e8b5b6ef413619c546047a4d07c8`.
+- `develop` HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Compare: 14 commits ahead, 0 behind; six changed paths relative to `develop`.
+- PR #1 remains open, Draft, unmerged; head matches the working branch and base is `develop`.
+- Commit status is `pending` with zero status entries. No workflow runs were returned for this SHA for either `push` or `pull_request`.
+- `.github/workflows/build.yml` contains both `pull_request` and `workflow_dispatch` triggers. The connected GitHub integration exposes no workflow-dispatch action; its generic fetch operation is GET-only. Thus no manual run was started.
+- `develop` has not been modified.
+
+### New source verification
+Microsoft's current documentation explicitly demonstrates the exact Shell AppsFolder method used by the diagnostic script:
+- Namespace: `shell:::{4234d49b-0245-4df3-b780-3893943456e1}`.
+- Enumerate `Shell.Application.NameSpace(...).Items()`.
+- Filter the visible app name and read `item.Path` as its AUMID.
+
+Official reference: https://learn.microsoft.com/en-us/windows/configuration/store/find-aumid
+
+This confirms the script's AUMID retrieval approach is based on a documented Windows method; it does not prove which AUMID is installed on a particular user's machine. The script's optional `Get-AppxPackage -Name '*Minecraft*'` cross-check is current-user scoped because it does not pass `-AllUsers`.
+
+Additional official API references:
+- `IApplicationActivationManager::ActivateApplication`: https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationactivationmanager-activateapplication
+- `ParseApplicationUserModelId`: https://learn.microsoft.com/en-us/windows/win32/api/appmodel/nf-appmodel-parseapplicationusermodelid
+- Package query API: https://learn.microsoft.com/en-us/windows/win32/appxpkg/functions
+
+### Current implementation and validation
+- Platform-neutral Bedrock service interface exists at `launcher/bedrock/BedrockLauncherService.h`.
+- Fake Qt tests exist at `tests/BedrockLauncherService_test.cpp` and are registered in CMake.
+- Read-only AppsFolder diagnostic exists at `tools/bedrock/Inspect-MinecraftForWindows.ps1`.
+- The script's AUMID discovery method now has direct official-documentation support, but the script has not been executed in Windows PowerShell.
+- CMake configure/build, Qt tests, Windows runtime, and actual app activation remain untested.
+- No Windows adapter or edition-selection UI is implemented.
+- No persistent coordinator/task queue/always-on worker exists in this project; none has been created.
+- Independent QA: `needs_review`.
+
+### Next actions
+1. Run the existing diagnostic script on Windows with Minecraft for Windows installed and capture only the Minecraft-related output.
+2. Obtain a real CI run for PR #1 using GitHub's Actions UI (workflow_dispatch is already configured) or the next normal PR-triggered run; inspect Windows build and CTest results.
+3. After the AUMID and package-family identity are confirmed, implement the native adapter with strict package-family/PRAID matching and documented activation.
+4. Keep PR #1 Draft. Do not merge or modify `develop` without explicit approval.
