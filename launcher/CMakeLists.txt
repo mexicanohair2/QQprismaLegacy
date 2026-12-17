@@ -38,6 +38,9 @@ set(CORE_SOURCES
     PSaveFile.h
     EnumWrapper.h
 
+    # Native Bedrock integration contract
+    bedrock/BedrockLauncherService.h
+
     # Basic instance manipulation tasks (derived from InstanceTask)
     InstanceCopyPrefs.h
     InstanceCopyPrefs.cpp
