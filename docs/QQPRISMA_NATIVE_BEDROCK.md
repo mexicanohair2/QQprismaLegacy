@@ -118,16 +118,11 @@ The following source map was checked against `feature/qqprisma-native-bedrock`. 
 5. Add regression tests for Java selection/launch routing and Bedrock detection/activation error handling.
 6. Run the full project build and tests on Windows; use CI for other available build targets.
 
-### Verification limits at this checkpoint
+### Verification limits at the reconnaissance baseline
 
-- Repository comparison confirmed the Bedrock branch was 1 commit ahead of `develop`, 0 behind, and that its only difference at the start of this reconnaissance was the architecture document.
-- No Bedrock implementation source files were present in that branch delta.
-- No open Bedrock pull request was found.
-- The connected GitHub integration did not return push workflow runs or combined status entries for the checked `develop` commit. This is not evidence that the branch has passed CI.
-- Source files were inspected remotely. No local Qt build, unit tests, Windows package detection, or real Bedrock launch was run.
-- The exact Windows package identity/AUMID remains a target-machine verification item.
+At the time this source-code reconnaissance was first written, the service implementation had not yet been added. That historical baseline is superseded by the implementation checkpoint below. The current branch/PR/CI state is recorded in the latest session checkpoint at the end of this document.
 
-This reconnaissance section records verified code structure, not a claim of implemented functionality.
+The source map above records verified code structure, not a claim that the Windows adapter or edition UI is implemented. No local Qt build, Windows package detection, or real Bedrock launch was performed during that reconnaissance.
 
 
 ## Implementation checkpoint — platform-neutral service contract
@@ -189,27 +184,77 @@ No activation mechanism has been selected or implemented yet. Package enumeratio
 - Independent QA remains `needs_review`; no workflow run or combined status was returned after opening the draft PR.
 
 
-## Windows deployment constraint — 2026-12-18
+## Windows deployment and discovery research — 2026-12-18
 
-A follow-up inspection of `.github/actions/package/windows/action.yml` confirms that the current Windows delivery pipeline produces:
-- a regular installed package using NSIS (`makensis`);
-- a portable package assembled from the installed files.
+### Verified deployment model
 
-No MSIX packaging step was found in the inspected Windows packaging action.
+A fresh read of `.github/actions/package/windows/action.yml` confirms that the current Windows delivery action:
+- installs the regular application files with CMake;
+- creates a portable package by copying the installed files and installing the portable component;
+- creates the installer with NSIS (`makensis`).
 
-This changes the API assessment:
+No MSIX packaging step appears in this action. Do not assume the desktop executable has package identity or can declare the `packageQuery` capability.
 
-- Microsoft documents `PackageManager.FindPackagesForUser` as requiring the `packageQuery` app capability.
-- Because QQPrisma's inspected Windows distribution is currently NSIS/portable rather than MSIX, do not assume that this capability can be declared or used by the ordinary desktop build.
-- Therefore `FindPackagesForUser` is not accepted as the implementation choice until its availability and permission behavior are demonstrated in the actual deployment context.
-- `AppListEntry` exposes the registered app's AUMID and `LaunchAsync()`, but the discovery route to a matching entry from this unpackaged desktop application still needs to be established.
-- The adapter must not fall back to a guessed AUMID, arbitrary executable path, or a display-name-only match.
+### Candidate: Shell AppsFolder enumeration
 
-### Updated blocker
+Microsoft's current AUMID guidance documents a way to enumerate Start-menu applications through the Shell AppsFolder namespace. Its PowerShell example uses the Shell automation object, opens the AppsFolder namespace with the documented parsing name `shell:::{4234d49b-0245-4df3-b780-3893943456e1}`, enumerates its items, and reads each item's `Path` as the AUMID. The same guidance explains that AUMIDs identify installed applications independently of their installation path and display name.
 
-Windows adapter implementation is blocked pending a supported discovery mechanism compatible with the existing NSIS/portable desktop deployment and validation on a target Windows installation. The platform-neutral service contract remains usable and unchanged.
+The underlying Shell namespace also exposes documented native enumeration primitives:
+- `IShellFolder::EnumObjects` returns an `IEnumIDList` enumerator.
+- `IEnumIDList` exposes item PIDLs.
+- `SHGetPropertyStoreFromIDList` can retrieve an item's property store from a PIDL.
+- `System.AppUserModel.ID` is the documented AUMID property.
+
+This makes Shell AppsFolder a credible discovery candidate for an unpackaged desktop app, without requiring `PackageManager.FindPackagesForUser`. However, the documentation reviewed so far does not prove that the exact native PIDL/property-store route returns the same AUMID for Minecraft for Windows on every supported Windows configuration. The Microsoft PowerShell example is evidence for the AppsFolder discovery concept, not a substitute for testing the native implementation.
+
+### Decision and remaining proof
+
+- Keep `PackageManager.FindPackagesForUser` rejected as the default path until `packageQuery` capability behavior is demonstrated in the real NSIS/portable runtime.
+- Investigate a native Shell AppsFolder implementation or a carefully isolated Shell automation adapter. Do not add a dependency on Qt ActiveQt without first confirming that the project already builds and ships it on supported Windows toolchains.
+- Read the AUMID from the registered Shell item; do not construct one from a package-family-name guess.
+- Do not select Minecraft solely by a localized display label. Validate a stable identifier and handle zero, one, or multiple matches explicitly.
+- Use `IApplicationActivationManager::ActivateApplication` only after discovery has produced the verified AUMID; activation failure must remain distinct from NotInstalled.
+- Validate on a real Windows target with the official Store/Xbox Minecraft for Windows app both present and absent. This runtime validation has not been performed.
+
+### Current blocker
+
+The discovery candidate is now concrete enough to prototype, but the Windows adapter remains blocked on native COM implementation review and target-machine validation. No Windows adapter source has been written.
 
 References:
-- Windows packaging implementation: `.github/actions/package/windows/action.yml`
-- Microsoft `FindPackagesForUser`: https://learn.microsoft.com/en-us/uwp/api/windows.management.deployment.packagemanager.findpackagesforuser
-- Microsoft `AppListEntry`: https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.core.applistentry
+- Microsoft AUMID discovery guidance: https://learn.microsoft.com/en-us/windows/configuration/find-the-application-user-model-id-of-an-installed-app
+- Microsoft `IShellFolder`: https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nn-shobjidl_core-ishellfolder
+- Microsoft `IShellFolder::EnumObjects`: https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ishellfolder-enumobjects
+- Microsoft `IEnumIDList`: https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nn-shobjidl_core-ienumidlist
+- Microsoft `SHGetPropertyStoreFromIDList`: https://learn.microsoft.com/en-us/windows/desktop/api/Shobjidl_core/nf-shobjidl_core-shgetpropertystorefromidlist
+- Microsoft `System.AppUserModel.ID`: https://learn.microsoft.com/en-us/windows/desktop/properties/props-system-appusermodel-id
+- Microsoft `IApplicationActivationManager::ActivateApplication`: https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationactivationmanager-activateapplication
+
+## Latest GitHub restoration checkpoint — 2026-12-18
+
+Repository: `mexicanohair2/QQPrisma` (fork of Prism Launcher).
+Working branch: `feature/qqprisma-native-bedrock`.
+Base branch: `develop`.
+
+Verified remote state:
+- `develop`: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Working branch HEAD: `3dcd216e5dcef46a8f16e3631cf8340532dd8e96`.
+- Compare: 9 commits ahead, 0 behind; merge base equals `develop`.
+- Delta from `develop`: `docs/QQPRISMA_NATIVE_BEDROCK.md`, `launcher/CMakeLists.txt`, `launcher/bedrock/BedrockLauncherService.h`, `tests/BedrockLauncherService_test.cpp`, and `tests/CMakeLists.txt`.
+- PR #1 is open, Draft, unmerged, and targets `develop`: https://github.com/mexicanohair2/QQPrisma/pull/1
+- GitHub reports the PR as mergeable, but this is not a substitute for CI or independent review.
+- No push workflow runs were returned for the current HEAD. Commit status is `pending` with zero status entries. No CI pass is claimed.
+- PR review list and conversation comments are currently empty.
+- `develop` has not been modified by this work.
+
+Current implementation state:
+- Platform-neutral service contract and focused Qt test are present and registered in CMake.
+- The test has not been executed in this session.
+- No Windows adapter, edition selector, or real Bedrock launch is implemented.
+- Independent QA: `needs_review`.
+- The local environment available to this session has no Windows runtime; Windows detection/activation cannot be validated here.
+
+Next action:
+1. Review the native Shell COM discovery route against the project's Windows toolchains and existing COM conventions.
+2. If the code-level approach is sound, prepare a small isolated adapter prototype on the feature branch with no UI integration.
+3. Require Windows runtime evidence before treating detection/launch as implemented.
+4. Keep PR #1 Draft and do not merge without explicit approval.
