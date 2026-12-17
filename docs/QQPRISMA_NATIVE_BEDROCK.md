@@ -163,3 +163,27 @@ Implemented on 2026-12-18 in the dedicated Bedrock feature branch.
 ### Next task
 
 Implement the Windows adapter behind this contract. Before writing activation code, verify the target Windows SDK/API choices and determine the installed Minecraft for Windows package identity/AUMID on an actual target machine. Do not hard-code an assumed package identity. Until Windows runtime access is available, keep package detection/activation as an explicitly unverified task.
+
+
+## Windows activation API research — 2026-12-18
+
+Official Microsoft documentation reviewed before implementing the Windows adapter:
+
+- `PackageManager.FindPackagesForUser("")` enumerates packages for the current user when the user SID argument is empty. The API documents a `packageQuery` capability requirement. This must be validated for QQPrisma's actual desktop packaging/runtime context before relying on it.
+- `AppListEntry` exposes `DisplayInfo`, `AppUserModelId`, and `LaunchAsync()`. The AUMID is supplied by the registered app entry rather than assembled from an assumed constant.
+- `IApplicationActivationManager::ActivateApplication` activates a Windows Store app by its AUMID in the current session. It is a documented alternative if the WinRT app-entry activation path is unsuitable.
+
+References:
+- https://learn.microsoft.com/en-us/uwp/api/windows.management.deployment.packagemanager.findpackagesforuser
+- https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.core.applistentry
+- https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationactivationmanager-activateapplication
+
+No activation mechanism has been selected or implemented yet. Package enumeration permissions, the real Minecraft for Windows package identity, its app entry/AUMID, and launch behavior still require verification on the target Windows installation. Do not select an app based only on a guessed package name or a localized display label.
+
+### Review handoff
+
+- Draft PR: https://github.com/mexicanohair2/QQprisma/pull/1
+- Base: `develop`
+- Head: `feature/qqprisma-native-bedrock`
+- PR is open and unmerged.
+- Independent QA remains `needs_review`; no workflow run or combined status was returned after opening the draft PR.
