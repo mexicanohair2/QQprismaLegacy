@@ -128,3 +128,38 @@ The following source map was checked against `feature/qqprisma-native-bedrock`. 
 - The exact Windows package identity/AUMID remains a target-machine verification item.
 
 This reconnaissance section records verified code structure, not a claim of implemented functionality.
+
+
+## Implementation checkpoint — platform-neutral service contract
+
+Implemented on 2026-12-18 in the dedicated Bedrock feature branch.
+
+### Files added
+
+- `launcher/bedrock/BedrockLauncherService.h`
+  - Platform-neutral `BedrockLauncherService` interface.
+  - Detection states: `Installed`, `NotInstalled`, `Unknown`.
+  - Launch outcomes: `Started`, `NotInstalled`, `ActivationFailed`, `UnsupportedPlatform`.
+  - Both result structures carry a diagnostic string without requiring UI code to inspect platform APIs.
+  - No Win32, WinRT, registry, package identity, or Java instance dependencies.
+
+- `tests/BedrockLauncherService_test.cpp`
+  - Fake implementation verifies that every declared detection and launch state can pass through the service boundary.
+  - Verifies diagnostic preservation for unknown detection and activation failure.
+
+### Build registration
+
+- Added the service header to `CORE_SOURCES` in `launcher/CMakeLists.txt`.
+- Added the focused test to `TEST_SOURCES` in `tests/CMakeLists.txt`.
+
+### Verification status
+
+- GitHub file reads confirmed all four implementation/build files and the test source are present on this branch.
+- The branch compare against `develop` confirms the expected file delta.
+- No GitHub Actions workflow runs were returned for the branch at verification time.
+- No local CMake configure/build or Qt test execution was available in this session. The new test is registered but remains unexecuted.
+- Independent QA status: `needs_review`.
+
+### Next task
+
+Implement the Windows adapter behind this contract. Before writing activation code, verify the target Windows SDK/API choices and determine the installed Minecraft for Windows package identity/AUMID on an actual target machine. Do not hard-code an assumed package identity. Until Windows runtime access is available, keep package detection/activation as an explicitly unverified task.
