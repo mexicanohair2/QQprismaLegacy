@@ -187,3 +187,29 @@ No activation mechanism has been selected or implemented yet. Package enumeratio
 - Head: `feature/qqprisma-native-bedrock`
 - PR is open and unmerged.
 - Independent QA remains `needs_review`; no workflow run or combined status was returned after opening the draft PR.
+
+
+## Windows deployment constraint — 2026-12-18
+
+A follow-up inspection of `.github/actions/package/windows/action.yml` confirms that the current Windows delivery pipeline produces:
+- a regular installed package using NSIS (`makensis`);
+- a portable package assembled from the installed files.
+
+No MSIX packaging step was found in the inspected Windows packaging action.
+
+This changes the API assessment:
+
+- Microsoft documents `PackageManager.FindPackagesForUser` as requiring the `packageQuery` app capability.
+- Because QQPrisma's inspected Windows distribution is currently NSIS/portable rather than MSIX, do not assume that this capability can be declared or used by the ordinary desktop build.
+- Therefore `FindPackagesForUser` is not accepted as the implementation choice until its availability and permission behavior are demonstrated in the actual deployment context.
+- `AppListEntry` exposes the registered app's AUMID and `LaunchAsync()`, but the discovery route to a matching entry from this unpackaged desktop application still needs to be established.
+- The adapter must not fall back to a guessed AUMID, arbitrary executable path, or a display-name-only match.
+
+### Updated blocker
+
+Windows adapter implementation is blocked pending a supported discovery mechanism compatible with the existing NSIS/portable desktop deployment and validation on a target Windows installation. The platform-neutral service contract remains usable and unchanged.
+
+References:
+- Windows packaging implementation: `.github/actions/package/windows/action.yml`
+- Microsoft `FindPackagesForUser`: https://learn.microsoft.com/en-us/uwp/api/windows.management.deployment.packagemanager.findpackagesforuser
+- Microsoft `AppListEntry`: https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.core.applistentry
