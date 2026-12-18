@@ -88,3 +88,36 @@ Status: implemented on branch; needs_review pending build, tests and independent
 3. Fix any compiler/test issues discovered.
 4. Only after the engine passes, add a cancellable Task wrapper and a dedicated metadata adapter using PackProfile/Java launch data.
 5. Keep PR #2 Draft until build/tests and independent QA are complete.
+
+
+## Independent QA restore — 2026-12-18
+
+### Live GitHub state (rechecked after QA report commit)
+- Working branch HEAD: `aa223d77b9b7bd7ea675dfef34ddf90b517bad8b`.
+- Working branch comparison: 24 commits ahead, 0 behind `develop`.
+- Working branch changed paths: `docs/INSTANCE_DNA_QA_REVIEW.md`, `docs/PROJECT_CHECKPOINT.md`, `docs/QQPRISMA_SYSTEM_FEATURES.md`, `launcher/CMakeLists.txt`, `launcher/qqsystems/InstanceDNA.cpp`, `launcher/qqsystems/InstanceDNA.h`, `tests/CMakeLists.txt`, `tests/InstanceDNA_test.cpp`.
+- QQ Systems Draft PR #2: open, unmerged, currently points to this HEAD; GitHub reports mergeable=true.
+- Bedrock branch comparison: 20 commits ahead, 0 behind `develop`.
+- Bedrock PR #1: open Draft, unmerged; latest observed head `f21b6b56d3d9366e611b013c3c8d219be38ae576`; GitHub reports mergeable=true.
+- Both workstreams modify `launcher/CMakeLists.txt` and `tests/CMakeLists.txt`. Their current list additions are at separate positions, but no combined merge/build was performed. Preserve both sets of entries.
+- `develop` remains unchanged by QQ Systems work.
+
+### Independent QA outcome
+- Added `docs/INSTANCE_DNA_QA_REVIEW.md`.
+- QA status: `needs_review`; no source files were changed by the QA review.
+- Main P1 issue: implementation recursively scans the entire instance root using exclusions instead of the agreed explicit allowlist. It can include arbitrary files and instance/config data.
+- Additional P1 gaps: metadata is generic caller-supplied JSON rather than typed Prism component/Java metadata; no cancellation/background task API; no manifest comparison API.
+- P2 gaps: Windows reparse-point/junction policy and warning reporting are incomplete; concurrent-change detection is best-effort; schema omits timestamp/category/warning fields from the approved contract.
+- Current tests assert inclusion of `config/mod.toml`, which conflicts with the agreed default allowlist policy. Tests do not yet cover symlink/reparse escape, read errors, cancellation, comparison, or metadata privacy.
+- Positive: SHA-256 streaming, scan limits, sorted file records, read/open failure handling, launcher source registration and Qt test registration are present.
+
+### Verification
+- GitHub source and CMake reads: completed.
+- Qt test source registration: verified.
+- Local configure/build and Qt test execution: not run.
+- Actions runs endpoint: zero workflow runs.
+- Combined status query for QA report commit: no status entries; not a passing CI result.
+- Independent QA report committed as `aa223d77b9b7bd7ea675dfef34ddf90b517bad8b`.
+
+### Next task
+Correct Instance DNA scan scope to explicit approved roots and replace arbitrary metadata with a typed, privacy-filtered metadata adapter. Do not mark QQSYS-001 complete until cancellation/comparison gaps are addressed, the tests are executed, and the updated implementation receives another independent review.
