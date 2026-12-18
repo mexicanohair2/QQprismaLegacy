@@ -1,0 +1,102 @@
+# QQPrisma — Orchestrator Checkpoint
+
+**Checkpoint date:** 2026-12-18  
+**Project:** QQPrisma  
+**Repository:** mexicanohair2/QQprisma  
+**Product baseline:** `develop`  
+**Product scope:** Windows first; Minecraft Java Edition only; C++/Qt/CMake; Prism Launcher Core  
+**Owner:** Master Functional Architect
+
+This checkpoint is a durable work record, not an always-on scheduler or a claim that background execution exists.
+
+## 1. Verified repository state
+
+- GitHub repository metadata confirms canonical repository `mexicanohair2/QQprisma`, default branch `develop`, public and writable by the connected account.
+- `develop` HEAD at checkpoint: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- CMake currently sets `CMAKE_CXX_STANDARD 23`; the project brief says C++20. No standard change has been made.
+- `.github/workflows/build.yml` exists and declares pull-request, merge-group, workflow-call and manual-dispatch triggers. Its matrix includes Windows MSVC and MinGW; build steps configure CMake, build and run CTest.
+- GitHub Actions queries for the inspected develop and feature heads returned no runs; combined status and check-runs were empty. This is **no CI evidence**, not a passing build.
+- The connected GitHub toolset in this session exposes no workflow-dispatch action.
+- No local checkout, Qt development kit, Windows runner, PowerShell runtime or actual Windows Minecraft installation is available through this session. No build, test or Windows runtime command was executed.
+
+## 2. Open pull requests — verified
+
+| PR | Branch / purpose | Current state | Architect disposition |
+|---|---|---|---|
+| #1 | `feature/qqprisma-native-bedrock`, Bedrock integration | Open Draft; 26 commits; 6 changed files; no CI runs | Out of current Java-only product scope. Do not extend or integrate. Leave untouched pending owner decision. |
+| #2 | `feature/qqprisma-system-features`, Instance DNA v1 | Open Draft; 70 commits ahead / 0 behind; 8 changed files | Independent QA required. CMake/test registration changed; no build or Qt test evidence. Do not merge yet. |
+| #3 | Source/license/security audit documentation | Open Draft; 1 documentation file | Useful audit evidence, but source inspection is partial and is not a security certification. |
+| #4 | `architecture/functional-matrix-contract-20261218`, functional matrix + contract | Open Draft; 3 commits ahead / 0 behind at restore; 2 files | Current architecture documentation branch. Add this checkpoint here; no merge without explicit approval. |
+
+PR #1's out-of-scope status does not authorize closing or deleting it. No PR was merged, retargeted, closed or otherwise mutated during this restore.
+
+## 3. P0 finding — Microsoft token persistence
+
+The following source chain was re-read on `develop`:
+
+1. `launcher/minecraft/auth/AccountData.cpp`: `AccountData::saveState()` serializes Microsoft token structures through `tokenToJSONV3`.
+2. `tokenToJSONV3` writes `token` and `refresh_token` as JSON string values.
+3. `launcher/minecraft/auth/MinecraftAccount.cpp`: `MinecraftAccount::saveToJson()` returns `data.saveState()`.
+4. `launcher/minecraft/auth/AccountList.cpp`: `AccountList::saveList()` serializes account objects into the account-list JSON and writes `accounts.json` through `QSaveFile`.
+5. `launcher/Application.cpp`: configures `AccountList::setListFilePath("accounts.json", true)`.
+
+`QSaveFile` protects the write/replace operation; it does not encrypt the JSON payload. This confirms a P0 security gap against the QQPrisma requirement: tokens must never be persisted in plaintext and there must be no plaintext fallback.
+
+Additional observations:
+- `AuthFlow.cpp` uses existing Prism authentication steps and Task lifecycle. Preserve this flow unless a targeted change is proven necessary.
+- The checked `vcpkg.json` does not declare a keychain/credential-store package.
+- Windows-specific application linkage already exists in the launcher CMake target; exact credential API linkage and MinGW/MSVC compatibility still require validation.
+- No secure-storage implementation has been added. Do not claim login is secure.
+
+### Required implementation direction
+
+Design a narrow `SecretStore` abstraction and remove secret material from generic account JSON persistence. For Windows, evaluate the native Windows Credential Manager API (or an explicitly justified DPAPI-backed design) against MSVC and MinGW packaging. A protected-storage failure must fail persistent sign-in safely. Existing plaintext account files must not be silently copied into a new store or retained as a fallback; define a user-visible migration/re-authentication policy before implementation.
+
+The abstraction must cover read/write/delete, account-key namespacing, error mapping, and secret lifecycle. Tests must cover unavailable store, denied access, corrupt/missing credential, migration, logout deletion, and ensuring serialized account JSON contains no access/refresh token values. No real credentials may be used in tests.
+
+## 4. Durable task queue (manual checkpoint; not an automated scheduler)
+
+| Task ID | Title | Priority | Owner | Status | Dependencies / next action |
+|---|---|---|---|---|---|
+| QQP-SEC-001 | Design and implement Windows protected token storage | P0 | Architect + Runtime Engineer | queued | Complete API/platform design and file ownership; then feature branch and tests. |
+| QQP-SEC-002 | Audit OAuth PKCE, redirect and state validation | P0 | Runtime Engineer | queued | Inspect current MSAStep/device-code flow and define exact gaps before editing. |
+| QQP-QA-001 | Independent review of Instance DNA v1 PR #2 | P1 | Architect / independent QA | needs_review | Review all 8 changed files and security/path/cancellation behavior; obtain Windows build + CTest evidence. |
+| QQP-CONT-001 | Provider/dependency/import-export audit | P0 | Content & Lifecycle Engineer | queued | Map current Modrinth/Flame and archive paths; no duplicate provider or Java manager. |
+| QQP-ARCH-001 | Resolve C++20 brief vs C++23 source baseline | P1 | Architect + project owner | blocked | Inspect language-feature use and upstream Prism requirements; do not change CMake until decision. |
+| QQP-CI-001 | Obtain a real Windows build and CTest run | P0 | Architect / CI owner | blocked | Current API query found zero runs and no dispatch action. Use an authorized real runner/UI; do not mark tests passed. |
+| QQP-DOC-001 | Review and approve functional matrix/contract | P1 | Architect + both engineers | needs_review | PR #4 draft; obtain acknowledgement before treating proposed API as implementation authority. |
+
+## 5. Responsibility and file ownership
+
+- Runtime Engineer owns version, loader, Java runtime, launch, account/OAuth, integrity and repair behavior.
+- Content & Lifecycle Engineer owns provider catalogues, dependency planning, modpacks, migration, backup/restore, worlds, configs and diagnostics.
+- Architect owns shared APIs, secret-store abstraction, shared models, filesystem/archive policy, CMake/test integration and cross-module contracts.
+- Do not let two workstreams edit the same file concurrently. The account persistence and authentication files are reserved for the Runtime/security workstream with architect approval.
+- Do not modify `develop` or `main` directly. No merge or production action without explicit approval.
+
+## 6. Tool and execution capability snapshot
+
+- GitHub connector: available; repository metadata, branch/PR/file/commit/status reads and feature-branch documentation writes were available.
+- GitHub Actions: workflow definition readable; no runs returned for checked SHAs; no dispatch action exposed.
+- Local Windows/Qt build runner: unavailable in this session.
+- Supabase, Cloudflare, TinyFish, Replit, Railway, Vercel, Firecrawl, Exa, Context7, Figma, Canva, Notion, Dropbox, Box and PostHog: not required for the immediate source audit; availability must be checked before any task depends on them.
+- No project-owned Task Queue, persistent worker, scheduler, independent QA service or always-on coordinator has been verified. This Markdown checkpoint and GitHub PRs are the current durable record only.
+
+## 7. Next execution step
+
+Start with `QQP-SEC-001`: finish a source-level map of account load/save/refresh/logout and platform build linkage; compare Windows Credential Manager and DPAPI options for MSVC and MinGW; propose exact API and owned files; then implement on a dedicated feature branch with no plaintext fallback. In parallel, Content & Lifecycle may perform a read-only provider/archive audit on its own branch after declaring its file ownership.
+
+Do not start P2 work until the P0 account-storage and core Java runtime baseline is stable.
+
+## 8. Verification ledger
+
+- [x] Correct repository and default branch confirmed through GitHub metadata.
+- [x] Current `develop` HEAD recorded.
+- [x] Open PRs #1–#4 enumerated and scope reviewed.
+- [x] Workflow definition inspected.
+- [x] Account token JSON persistence source chain verified.
+- [x] C++23 CMake baseline verified.
+- [ ] Build/CTest executed — not available / not run.
+- [ ] Windows protected storage behavior tested — not implemented.
+- [ ] Independent QA of PR #2 — pending.
+- [ ] Automated task queue, worker, scheduler and restart recovery — not implemented.
