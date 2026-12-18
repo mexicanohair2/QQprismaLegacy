@@ -823,3 +823,19 @@ Content can begin the five-file DependencyPlanner implementation now. Runtime st
 - No changes to develop, main, Bedrock PR #1, production or any other repository.
 - No PR merged, closed or marked ready.
 - This refresh updates only the Master-owned checkpoint on PR #4 branch.
+
+## 27. Instance DNA re-review — 2026-12-18
+
+### PR #2 current source verification
+- Re-fetched launcher/qqsystems/InstanceDNA.cpp at branch feature/qqprisma-system-features; blob 7fc33c239140d88b4223466cc70a7c35489f47a0.
+- Re-fetched tests/InstanceDNA_test.cpp at the same branch; blob a4aad03eaa93595b92a48d75b046d5dee75fd479.
+- Current PR #2 HEAD remains ce2057d768b9e8bd04cea4f1df14f2248efcd9e5.
+- P1 path finding remains: isSafeRelativePath() relies on QDir::isAbsolutePath() plus normalization and does not explicitly reject Windows drive-qualified, UNC/device or alternate-separator absolute forms independent of the host OS.
+- P1 bounded-read finding remains: hashFile() reads until EOF without enforcing expectedSize or the remaining maxTotalBytes budget inside the read loop. The later file size/mtime comparison occurs only after the additional bytes may already have been read.
+- Test gaps remain: cancellationStopsCapture() invokes the synchronous callback rather than demonstrating active InstanceDNATask::abort() and terminal cancelled state; the 2 MiB test proves chunked hashing but not concurrent growth/overrun behavior. The Windows junction test is authored but unexecuted.
+- Posted a current-head re-review comment on PR #2: comment ID 7849990496. It reiterates the two source-confirmed P1 findings, test gaps and required corrections. No source files on PR #2 were edited.
+- PR #2 remains Draft / needs_review. No build, CTest, Windows runtime or CI pass is claimed.
+
+### Scope
+- No changes to develop, main, Bedrock PR #1, production or any repository other than the Master-owned QQPrisma checkpoint branch.
+- No PR merged, closed or marked ready.
