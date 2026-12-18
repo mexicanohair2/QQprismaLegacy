@@ -761,3 +761,47 @@ Keep PR #1 Draft. Do not merge, change `develop`, trigger production deployment,
 - Independent QA remains `needs_review`.
 - No task queue, scheduler, persistent worker, or always-on coordinator exists in this project.
 - PR #1 remains Draft. No merge or `develop` modification was performed.
+
+
+## Orchestrator restoration — 2026-12-18 (live state and static QA)
+
+### Live repository state
+- Repository: `mexicanohair2/QQPrisma`; project scope remains native official Minecraft for Windows / Bedrock integration.
+- Working branch: `feature/qqprisma-native-bedrock`.
+- Working branch HEAD and PR #1 head: `0a3e5b532136742520a322dd1f557688bf707f88`.
+- Base `develop` HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- PR #1 is open, Draft, and unmerged. GitHub REST metadata currently reports `mergeable: true`, `mergeable_state: clean`; this is not CI/build evidence.
+- Compare: 25 commits ahead, 0 behind. Six changed paths remain the same:
+  - `docs/QQPRISMA_NATIVE_BEDROCK.md`
+  - `launcher/CMakeLists.txt`
+  - `launcher/bedrock/BedrockLauncherService.h`
+  - `tests/BedrockLauncherService_test.cpp`
+  - `tests/CMakeLists.txt`
+  - `tools/bedrock/Inspect-MinecraftForWindows.ps1`
+- `develop` remains unchanged.
+- The latest branch commit is a documentation reconciliation commit whose parent is `490770eb2d8130a14769d370ee8fe504d3ed879f`; no implementation files changed in that commit.
+
+### Current CI and local toolchain evidence
+- Repository Actions runs endpoint: `total_count: 0`.
+- HEAD `0a3e5b5...` check-runs endpoint: `total_count: 0`.
+- The build workflow is confirmed present at `.github/workflows/build.yml` through the repository contents endpoint. It includes `pull_request`, `merge_group`, `workflow_call`, and `workflow_dispatch`; build steps configure CMake, build, and run CTest.
+- The connected GitHub toolset exposes no workflow-dispatch action. Attempts to read Actions permissions endpoints were rejected by the connector URL allowlist (HTTP 400). The cause of the absence of runs remains unknown; do not infer Actions is disabled.
+- Local environment inventory: CMake, Ninja, and a C++ compiler are present; PowerShell (`pwsh`) and Qt6 Core/Test development packages are absent. A full configure/build/Qt test cannot be run in this environment without installing the project toolchain; no installation or paid resource was initiated.
+- No CMake configure, compilation, link, Qt test, PowerShell execution, Windows package discovery, or application activation was run.
+
+### Static QA of current Bedrock contract/test registration
+- Re-read `launcher/bedrock/BedrockLauncherService.h`: contract remains platform-neutral and preserves `Unknown` separately from `NotInstalled`.
+- Re-read `tests/BedrockLauncherService_test.cpp`: fake implementation covers all three detection states, all four launch outcomes, and diagnostic propagation. It uses `QTEST_GUILESS_MAIN`.
+- Re-read `tests/CMakeLists.txt`: the test is in `TEST_SOURCES`; the existing filename-derived `main=<test-stem>` compile definition, `create_test_sourcelist`, `LauncherTests` target, Qt Test linkage, and `add_test` loop apply to it.
+- Re-read root `CMakeLists.txt`: `BUILD_TESTING` defaults ON and conditionally adds `tests/`.
+- Re-read `launcher/CMakeLists.txt`: the contract header is included in `CORE_SOURCES`; `Launcher_logic` already links `WindowsApp` conditionally on Windows. This is static source consistency only, not proof of a successful build.
+- The PowerShell diagnostic source remains read-only. Its actual syntax/runtime behavior and package results remain unverified.
+
+### Task state and next actions
+1. **P1 — Windows identity evidence: blocked.** Obtain output from `tools/bedrock/Inspect-MinecraftForWindows.ps1` on a real Windows system with official Minecraft for Windows installed. Do not invent a package family or AUMID.
+2. **P1 — CI/build evidence: blocked.** Obtain an actual Actions/runner build and CTest result. Current evidence is zero runs and zero check-runs.
+3. **P2 — Windows adapter: queued behind identity evidence.** Implement only after confirming the real current-user package family and AUMID.
+4. **P2 — Edition UI: downstream.** Preserve Java selection and launch paths; begin after the adapter is testable.
+- Independent QA remains `needs_review`.
+- No task queue, coordinator, scheduler, persistent worker, or always-on infrastructure exists in QQPrisma. The existing project checkpoint and PR are the current durable task record.
+- PR #1 remains Draft. No merge, production deployment, or `develop` change was performed.
