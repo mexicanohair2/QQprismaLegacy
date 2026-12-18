@@ -955,3 +955,48 @@ Publish the exact shared transaction and SecretStore API/file ownership after ma
 - Remaining `MSAStep` and `MSADeviceCodeStep` warnings use fixed messages. Remaining `QNetworkReply::error()` diagnostics report the enum/code rather than free-form `errorString()`. `Json::requireDocument/requireObject` error strings contain parser offset/reason metadata, not response payload bytes.
 - Posted a Master COMMENT review anchored to the exact PR #8 head: review ID `6416751411`. No source changes were made by Master.
 - This is static source review only. No log-capture regression tests, OAuth PKCE/callback/state tests, build, CTest, live Microsoft authentication or Windows runtime test were run. PR #8 correctly keeps PKCE and callback/state tests outstanding; remain Draft / needs_review.
+
+
+## 31. Live restore and SecretStore PR #14 review — 2026-12-18
+
+### Repository and open PR inventory
+- Canonical repository: `mexicanohair2/QQprisma`; default branch: `develop` at `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Fresh GitHub PR search returned 14 open pull requests (#1–#14); all are Draft/open. None is merged.
+- PR #1 remains the Bedrock-specific branch and is outside the current Java Edition scope; it remains untouched.
+- PR #14 is a new Architect-owned implementation branch: `security/windows-dpapi-secret-store-20261218`, HEAD `9bd3a8d7acb19d8db058e849a8224526bfe16157`, 12 commits ahead / 0 behind, seven changed paths.
+- PR #5 advanced to HEAD `4cf6925c66032d27e254a36f614e1a904eace455`, 42 commits ahead / 0 behind, seven changed paths. Its latest update adds Content audit section 21 for managed-update transaction requirements; no C++ source or shared CMake changed in that update.
+- PR #4 was at HEAD `f883d3ed14ebe6d87bf8f3e2f6b2e004e868d4e9`, 35 commits ahead / 0 behind, immediately before this checkpoint refresh. Its three changed paths remain the functional matrix, shared contract and this checkpoint.
+- PR #10 current HEAD remains `00c4f4c6708f9b8b183f61523ba1bd5548212b38`, 22 commits ahead / 0 behind, exactly two paths. The existing-runtime data-preservation risk remains documented in section 29 and is not resolved by the current fallback patch.
+
+### PR #14 — SecretStore static review
+- Current PR scope: `launcher/security/SecretStore.h`, `launcher/security/WindowsDPAPISecretStore.h/.cpp`, `tests/SecretStore_test.cpp`, launcher/test CMake registration and an implementation checkpoint.
+- Static review confirms the narrow opaque-payload API, typed errors, generated UUID references, DPAPI CurrentUser calls without machine scope, `CRYPTPROTECT_UI_FORBIDDEN`, bounded versioned envelope, UUID-derived record path, QSaveFile replacement with direct-write fallback disabled, fixed safe errors, and explicit unsupported-platform failure.
+- `SecretStoreResult<void>` is compatible with the repository's `Result<T,E> = std::expected<T,E>` alias.
+- Master submitted a COMMENT-only review on exact HEAD `9bd3a8d7acb19d8db058e849a8224526bfe16157`, review ID `6416869215`.
+- **P2 integrity/isolation finding:** both `CryptProtectData` and `CryptUnprotectData` currently receive null optional entropy. The UUID reference selects the filename but is not cryptographically bound to the payload. Copying a valid ciphertext record from reference A to reference B therefore allows `read(B)` to return A's secret bundle. Recommended mitigation: use a canonical UUID plus fixed domain-separation prefix as DPAPI optional entropy on both operations, and add a Windows record-swap regression test. The review asks the author to either implement this or document an explicit threat-model decision.
+- PR #14 modifies shared `launcher/CMakeLists.txt` and `tests/CMakeLists.txt`. Those files also have active work on other Draft branches (notably PR #2 and PR #12); coordinate the eventual integration and resolve any overlapping hunks before merge. The GitHub mergeability fields observed during this restore were inconsistent across connector responses; no mergeability conclusion is asserted.
+- PR #14 body states Runtime acknowledgement remains outstanding. The Master checkpoint already records Runtime's contract v0.2 acknowledgement on PR #4 comment `7850216353`; the outstanding work is account persistence integration and legacy migration, not the acknowledgement itself.
+- AccountData/MinecraftAccount/AccountList integration, legacy `accounts.json` migration, logout/deletion wiring and backup/export exclusion are not implemented in PR #14. Plaintext token persistence on `develop` therefore remains a P0 release blocker.
+
+### CI and execution evidence
+- GitHub Actions `pull_request` workflow-run lookup and combined status lookup for PR #14 exact HEAD `9bd3a8d7acb19d8db058e849a8224526bfe16157` both returned empty results.
+- The same workflow-run and combined-status lookups returned empty arrays for the inspected exact heads of PRs #2, #4, #5, #6, #8, #9, #10, #11, #12 and #13.
+- These are missing CI/status records, not passing checks. No CMake configure, compilation, CTest, MSVC/MinGW build, DPAPI runtime, cross-user or failure-injection test was run.
+- The local environment limitations remain: no local QQPrisma checkout or Qt6 development package and no Windows runner are available in this session.
+
+### Queue update
+| Task ID | Priority | Status | Next action |
+|---|---:|---|---|
+| QQP-SEC-001a SecretStore primitive | P0 | needs_review | Resolve PR #14's record-reference binding finding; obtain Windows MSVC/MinGW build and CTest evidence; coordinate shared CMake integration with PR #2/#12. |
+| QQP-SEC-001b Account token migration | P0 | blocked | Runtime must declare exact AccountData/MinecraftAccount/AccountList integration paths, wire complete-bundle read/write/delete and safe legacy migration; no plaintext fallback. |
+| QQP-RUNTIME-001 Java fallback | P1 | needs_review | Preserve the prior usable runtime via the Architect-owned staged transaction/journal API before fallback cleanup; add deterministic failure/cancellation/rollback tests. |
+| QQP-CONT-001 DependencyPlanner | P0 | needs_review | PR #5 now 42 commits ahead; Architect coordinates shared test registration only after confirming the implementation branch and integration order; run Qt build/CTest. |
+| QQP-QA-001 Instance DNA | P1 | needs_review | Existing path-validation and in-loop bounded-read findings remain open; add active abort and concurrent-growth tests. |
+| QQP-ARCHIVE-001 ArchiveReader | P1 | needs_review | Execute registered Qt tests on Windows and Linux; static review and libarchive fixture checks do not replace application CTest. |
+| QQP-CI-001 Windows CI | P0 | blocked | Obtain actual Windows MSVC and MinGW runner evidence for the current PR heads. |
+
+### Scope and next action
+- Only the Master-owned architecture checkpoint on PR #4 is updated by this section.
+- No application source, CMake, `develop`, `main`, Bedrock PR #1, production or other repository was modified.
+- No PR was merged, closed or marked ready.
+- Next Architect action: complete the independent PR #14 review and coordinate the shared CMake/test-registration integration boundary. Keep account migration blocked until Runtime declares exact paths and no-plaintext-fallback behavior is implemented and tested.
