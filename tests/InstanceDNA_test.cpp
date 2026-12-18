@@ -250,7 +250,7 @@ private slots:
         after.instanceUuid = QStringLiteral("uuid");
         after.minecraftVersion = QStringLiteral("1.21.1");
         after.components = {
-            { QStringLiteral("fabric"), QStringLiteral("2.0"), true, false },
+            { QStringLiteral("fabric"), QStringLiteral("2.0"), false, false },
             { QStringLiteral("quilt"), QStringLiteral("0.1"), true, false },
         };
         after.artifacts = {
@@ -261,6 +261,9 @@ private slots:
         const auto changes = compareInstanceDNAManifests(before, after);
         QVERIFY(changes.minecraftVersionChanged);
         QCOMPARE(changes.components.size(), 3);
+        QCOMPARE(changes.components.at(0).kind == InstanceDNAChangeKind::Changed, true);
+        QCOMPARE(changes.components.at(0).previousEnabled, true);
+        QCOMPARE(changes.components.at(0).currentEnabled, false);
         QCOMPARE(changes.artifacts.size(), 3);
     }
 
