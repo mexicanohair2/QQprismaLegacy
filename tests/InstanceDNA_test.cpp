@@ -258,7 +258,7 @@ private slots:
         const QString junctionPath = root.filePath("minecraft/mods/linked");
         const QString targetPath = outside.filePath("linked");
         QProcess process;
-        const QString command = QStringLiteral("mklink /J \\"%1\\" \\"%2\\"")
+        const QString command = QStringLiteral("mklink /J \"%1\" \"%2\"")
                                     .arg(junctionPath, targetPath);
         process.start(QStringLiteral("cmd.exe"), { QStringLiteral("/C"), command });
         QVERIFY2(process.waitForStarted(), qPrintable(process.errorString()));
