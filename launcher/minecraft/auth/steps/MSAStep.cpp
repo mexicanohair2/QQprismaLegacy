@@ -87,7 +87,7 @@ class CustomOAuthOobReplyHandler : public QOAuthOobReplyHandler {
     void networkReplyFinished(QNetworkReply* reply) override
     {
         if (reply->error() != QNetworkReply::NoError) {
-            qWarning() << "OAuth2 request failed:" << reply->readAll();
+            qWarning() << "Microsoft OAuth request failed; response body omitted.";
         }
 
         QOAuthOobReplyHandler::networkReplyFinished(reply);
@@ -104,7 +104,7 @@ class LoggingOAuthHttpServerReplyHandler final : public QOAuthHttpServerReplyHan
     void networkReplyFinished(QNetworkReply* reply) override
     {
         if (reply->error() != QNetworkReply::NoError) {
-            qWarning() << "OAuth2 request failed:" << reply->readAll();
+            qWarning() << "Microsoft OAuth request failed; response body omitted.";
         }
 
         QOAuthHttpServerReplyHandler::networkReplyFinished(reply);
@@ -137,6 +137,7 @@ MSAStep::MSAStep(AccountData* data, bool silent) : AuthStep(data), m_silent(sile
     m_oauth2.setScope("XboxLive.SignIn XboxLive.offline_access");
     m_oauth2.setClientIdentifier(m_clientId);
     m_oauth2.setNetworkAccessManager(APPLICATION->network());
+    m_oauth2.setPkceMethod(QOAuth2AuthorizationCodeFlow::PkceMethod::S256);
 
     connect(&m_oauth2, &QOAuth2AuthorizationCodeFlow::granted, this, [this] {
         m_data->msaClientID = m_oauth2.clientIdentifier();
@@ -165,9 +166,10 @@ MSAStep::MSAStep(AccountData* data, bool silent) : AuthStep(data), m_silent(sile
         emit finished(state, message);
     });
     connect(&m_oauth2, &QOAuth2AuthorizationCodeFlow::error, this,
-            [this](const QString& error, const QString& errorDescription, const QUrl& uri) {
-                qWarning() << "Failed to login because" << error << errorDescription;
-                emit finished(AccountTaskState::STATE_FAILED_HARD, errorDescription);
+            [this](const QString&, const QString&, const QUrl&) {
+                const auto message = tr("Microsoft authentication failed. Please try again.");
+                qWarning() << message;
+                emit finished(AccountTaskState::STATE_FAILED_HARD, message);
             });
 
     connect(&m_oauth2, &QOAuth2AuthorizationCodeFlow::extraTokensChanged, this,

@@ -47,7 +47,6 @@ void EntitlementsStep::perform()
 
 void EntitlementsStep::onRequestDone(QByteArray* response)
 {
-    qCDebug(authCredentials()) << *response;
 
     // TODO: check presence of same entitlementsRequestId?
     // TODO: validate JWTs?
