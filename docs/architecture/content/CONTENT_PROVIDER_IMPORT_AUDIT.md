@@ -492,3 +492,30 @@ The shared contract's diagnostics rule in PR #4 section 8.4.5 / planner safety r
 **Ownership gate:** these findings touch existing provider source files, outside the five-file DependencyPlanner implementation window explicitly approved in PR #4. Content has not modified those files. Request Architect/Master to approve an exact provider-file remediation scope (or assign the changes to another owner) before editing them.
 
 **Verification boundary:** source files were fetched from `develop` and the listed statements were confirmed. No live provider responses, signed URLs or real credentials were observed. No tests, build, CTest or Windows runtime verification was run. QA remains `needs_review`.
+
+
+## 17. Third-pass provider diagnostics audit
+
+**Baseline:** `develop` at `ca9f06ffbd768a261913b4b8791a84550c901584`.  
+**Scope:** static source inspection only. No provider request, real credential capture, build or log-capture test was performed.
+
+A third pass across ATLauncher, Technic/Solder, Modrinth and Flame found further direct URL/response logging beyond sections 14 and 16.
+
+| File | Source location | Observed behavior | Assessment |
+|---|---:|---|---|
+| `launcher/modplatform/atlauncher/ATLPackInstallTask.cpp` | 812 | Logs the complete resolved mod download URL with `qDebug() << "Will download" << url`. | Confirmed raw provider URL logging. Whether any URL includes signed query parameters was not established. |
+| `launcher/modplatform/technic/SolderPackInstallTask.cpp` | 92–93 | On Solder pack-build parse failure, logs the complete response `QByteArray`. | Confirmed raw provider-response logging. |
+| `launcher/modplatform/modrinth/ModrinthAPI.cpp` | 398–399 | On category response parse failure, logs the complete response `QByteArray`. | Confirmed raw provider-response logging; category metadata is not assumed to contain credentials, but raw payload logging violates the diagnostics boundary. |
+| `launcher/modplatform/flame/FlameAPI.cpp` | 51–52 | On changelog response parse failure, logs the complete response `QByteArray`. | Confirmed raw provider-response logging. |
+| `launcher/modplatform/flame/FlameAPI.cpp` | 347–348 | On category response parse failure, logs the complete response `QByteArray`. | Confirmed raw provider-response logging. |
+
+**Reviewed and not newly classified:**
+- `FlameAPI.cpp` lines 86 and 109 log request JSON bodies for `getProjects()` and `getFiles()`; the inspected request bodies contain addon/file ID arrays only. These are request bodies, not provider response dumps, and no credential field was observed.
+- `ATLPackInstallTask.cpp` also logs local extraction/config paths and mod filenames. This pass did not establish those values as authentication material; path privacy should be reviewed separately from signed-URL handling.
+- Packwiz metadata parse diagnostics log local metadata paths and parser errors; no raw provider response body sink was identified in the inspected `Packwiz.cpp` paths.
+
+**Recommended remediation:** apply the same narrow policy in section 16: log provider/operation/error category and safe correlation identifiers only; never dump raw response bytes/documents or complete download URLs. For URL diagnostics, omit userinfo, query and fragment. Add regression tests using synthetic response bodies and URLs containing token-like query values.
+
+**Ownership gate:** these findings touch existing provider source files outside the approved five-file DependencyPlanner window. The existing request for Architect/Master approval to remediate the four files listed in the latest PR #4/#5 handoff remains unanswered in the inspected discussion. No provider source was edited. This section is documentation-only and does not expand Content's source ownership.
+
+**Verification boundary:** the listed source statements were fetched from the pinned `develop` baseline and checked in context. No live provider responses, signed URLs or real credentials were observed. No tests, build, CTest or Windows runtime verification was run. Independent QA remains `needs_review`.
