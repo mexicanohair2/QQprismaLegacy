@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <QTest>
+#include <algorithm>
 
 #include "modplatform/DependencyPlanner.h"
 
@@ -217,7 +218,8 @@ private slots:
         const auto child = makeNode(ModPlatform::ResourceProvider::MODRINTH, "child", "child-file", "child-v");
         const auto leaf = makeNode(ModPlatform::ResourceProvider::MODRINTH, "leaf", "leaf-file", "leaf-v");
         auto input = inputFor(root);
-        input.nodes.append({ child, leaf });
+        input.nodes.append(child);
+        input.nodes.append(leaf);
         input.edges.append(edge(root, &child));
         input.edges.append(edge(child, &leaf));
         input.limits.maxNodes = 2;
@@ -248,7 +250,8 @@ private slots:
         const auto left = makeNode(ModPlatform::ResourceProvider::MODRINTH, "left", "left-file", "left-v");
         const auto right = makeNode(ModPlatform::ResourceProvider::MODRINTH, "right", "right-file", "right-v");
         auto first = inputFor(root);
-        first.nodes.append({ left, right });
+        first.nodes.append(left);
+        first.nodes.append(right);
         first.edges.append(edge(root, &left));
         first.edges.append(edge(root, &right));
 
@@ -261,6 +264,13 @@ private slots:
         QVERIFY(a);
         QVERIFY(b);
         QCOMPARE(a->installOrder, b->installOrder);
+        QCOMPARE(a->nodes.size(), b->nodes.size());
+        QCOMPARE(a->edges.size(), b->edges.size());
+        for (qsizetype i = 0; i < a->nodes.size(); ++i) QCOMPARE(a->nodes.at(i).id, b->nodes.at(i).id);
+        for (qsizetype i = 0; i < a->edges.size(); ++i) {
+            QCOMPARE(a->edges.at(i).sourceNodeId, b->edges.at(i).sourceNodeId);
+            QCOMPARE(a->edges.at(i).targetNodeId, b->edges.at(i).targetNodeId);
+        }
         QCOMPARE(a->installOrder.size(), 3);
     }
 
