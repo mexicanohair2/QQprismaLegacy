@@ -32,3 +32,12 @@ These are intentionally separate from the primitive. Runtime owns account persis
 - Source files are committed to this feature branch and require static review.
 - No local Windows SDK, CMake configure, MSVC/MinGW compilation, CTest, DPAPI runtime test, or cross-user test has been executed in this session.
 - Do not treat this implementation as release-ready until Windows CI and the account migration suite pass.
+
+
+## Live branch refresh
+
+- Current implementation commit before this documentation refresh: dce148d0865cfe9ad2b35b614312fdaf0e1dffc6.
+- PR #14 is open, Draft, unmerged; branch compares 6 commits ahead / 0 behind develop.
+- Exact changed paths: this checkpoint, SecretStore.h, WindowsDPAPISecretStore.h/.cpp, and SecretStore_test.cpp.
+- The implementation remains unregistered in CMake pending shared-CMake coordination with active PRs #1, #2 and #12.
+- No build, test, DPAPI runtime, migration, or Windows verification is claimed.
