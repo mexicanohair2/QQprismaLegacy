@@ -115,6 +115,8 @@ struct InstanceDNAArtifactChange {
     QString relativePath;
     QString previousSha256;
     QString currentSha256;
+    qint64 previousSize = 0;
+    qint64 currentSize = 0;
 };
 
 struct InstanceDNAComparison {
@@ -141,7 +143,9 @@ InstanceDNARequest makeInstanceDNARequest(
  */
 Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& request);
 
-InstanceDNAComparison compareInstanceDNAManifests(
+Result<InstanceDNAManifest> parseInstanceDNAManifest(const QJsonObject& json);
+
+Result<InstanceDNAComparison> compareInstanceDNAManifests(
     const InstanceDNAManifest& before,
     const InstanceDNAManifest& after);
 
