@@ -272,3 +272,76 @@ The Master re-fetched the following files from develop after reading PR #6 and P
   - Lines 280–282 explicitly say the embedded CurseForge key is issued specifically for Prism Launcher and must be changed for derivative work. This independently confirms QQP-CONT-002. Do not copy or reuse that key.
 
 These are source-level findings only. No OAuth request, provider request, secret-storage call, build or test was executed.
+
+
+## 14. Restore and independent review update — 2026-12-18 17:22 UTC
+
+### Repository identity and live state
+
+- Project remains QQPrisma; canonical repository mexicanohair2/QQprisma; default/product branch develop.
+- Repository metadata confirms public, writable fork of PrismLauncher/PrismLauncher, GPL-3.0, Issues disabled, default branch develop.
+- develop HEAD remains ca9f06ffbd768a261913b4b8791a84550c901584.
+- Architecture branch architecture/functional-matrix-contract-20261218 remains 13 commits ahead / 0 behind. Its compare lists exactly the three architecture/documentation files already owned by this branch.
+- Runtime branch runtime/oauth-log-redaction-20261218 advanced during this restore while the review was in progress. Latest observed head: ffa3e3aca34284129b478069cf84ddc7e9c96cb2, 16 commits ahead / 0 behind, 9 changed paths (8 source files plus the runtime checkpoint). Treat this as a concurrently active Runtime branch; re-fetch its head before any subsequent review.
+- Other observed branch heads: Content feature/content-lifecycle-foundation = 38bc3b7d41ea7498139064dd1a432cfbe056f73f; Runtime audit runtime/runtime-baseline-audit-20261218 = 900d400086fcfaecb4f74ed961f9a3868c1c59b3; Instance DNA feature/qqprisma-system-features = ce2057d768b9e8bd04cea4f1df14f2248efcd9e5.
+- Open PRs #1–#8 are all Draft and target develop. No PR was merged or closed. PR #1 remains Bedrock-only and out of Java scope.
+- GitHub Actions query still returns zero workflow runs. No check-run/status evidence was available. No build, CTest, OAuth integration or Windows runtime test was executed.
+
+### QQP-SEC-002 — Runtime OAuth log redaction
+
+PR #8: https://github.com/mexicanohair2/QQprisma/pull/8
+
+- Latest observed head ffa3e3aca34284129b478069cf84ddc7e9c96cb2.
+- Compare: 16 commits ahead / 0 behind; nine changed paths:
+  - launcher/minecraft/auth/Parsers.cpp
+  - launcher/minecraft/auth/steps/EntitlementsStep.cpp
+  - launcher/minecraft/auth/steps/LauncherLoginStep.cpp
+  - launcher/minecraft/auth/steps/MSADeviceCodeStep.cpp
+  - launcher/minecraft/auth/steps/MSAStep.cpp
+  - launcher/minecraft/auth/steps/MinecraftProfileStep.cpp
+  - launcher/minecraft/auth/steps/XboxAuthorizationStep.cpp
+  - launcher/minecraft/auth/steps/XboxUserStep.cpp
+  - docs/architecture/runtime/OAUTH_LOG_REDACTION_CHECKPOINT.md
+- Independent static review re-fetched all eight changed source files at the latest observed head. It found no remaining logging of raw response byte arrays, parsed OAuth error_description or provider error strings in the touched chain. Json::requireDocument(...).error() contains parser-generated status/offset/reason rather than the original response bytes.
+- COMMENT reviews were submitted (not approvals): review IDs 6414919893 (earlier head; superseded by later pushes) and 6414941020 (latest observed head). The latest review found no clear source-level blocker but requires refreshed PR description/checkpoint because both still list only the original two source files. They must document all eight source files and nine total paths, including the new Parsers.cpp change.
+- Regression tests, Windows MSVC build and CTest remain unverified. PR #8 remains Draft / needs_review. Do not treat log redaction as complete authentication security: plaintext token persistence remains P0, and explicit PKCE S256 pinning remains outstanding.
+
+### QQP-QA-001 — Instance DNA PR #2 re-check
+
+- Current PR #2 head remains ce2057d768b9e8bd04cea4f1df14f2248efcd9e5; compare remains 70 ahead / 0 behind with eight changed paths.
+- Re-fetched launcher/qqsystems/InstanceDNA.cpp (blob 7fc33c239140d88b4223466cc70a7c35489f47a0) and tests/InstanceDNA_test.cpp (blob a4aad03eaa93595b92a48d75b046d5dee75fd479).
+- Both prior independent QA defects remain present:
+  1. isSafeRelativePath() still relies on host-dependent QDir::isAbsolutePath() and normalization; no cross-platform drive/UNC/device-prefix rejection is visible.
+  2. hashFile() still reads chunks until EOF without enforcing expectedSize or a running byte budget; post-read metadata checks happen after reading.
+- Test file still has only the synchronous cancellation callback test and 2 MiB chunked hashing test; no running-task abort/terminal-state test or concurrent-growth regression test was found.
+- Existing COMMENT review on PR #2 remains applicable. No source fix or test evidence was found; keep needs_review and do not approve.
+
+### Updated task queue
+
+| Task ID | Title | Priority | Owner | Status | Next action |
+|---|---|---:|---|---|---|
+| QQP-SEC-001 | DPAPI protected token persistence + safe legacy migration | P0 | Architect + Runtime | queued / blocked on ownership handoff | Runtime must acknowledge contract v0.2 and declare exact account/auth integration files; then implement on a separate branch. |
+| QQP-SEC-002 | OAuth log redaction | P0 | Runtime + Architect QA | needs_review | Runtime must refresh PR #8 description/checkpoint for the 9 actual paths, add feasible regression coverage and obtain Windows CI. |
+| QQP-CONT-001 | Provider/dependency/import-export audit | P0 | Content | needs_review | Review latest PR #5 audit and acknowledge contract; source/provider implementation is not yet verified. |
+| QQP-CONT-002 | Replace inherited Prism-only CurseForge credential path | P0 | Content + Architect | blocked | Define QQ-owned credential configuration and safe missing-key behavior; never reuse inherited credential. |
+| QQP-QA-001 | Instance DNA path and bounded-read fixes | P1 | Architect / author | needs_review | Fix both confirmed source defects and add cross-platform, concurrent-growth and task-abort tests; then request re-review. |
+| QQP-CI-001 | Windows MSVC + MinGW build and CTest | P0 | CI owner / project owner | blocked | No workflow runs, check-runs, local Windows runner or dispatch action available in this session. |
+| QQP-ARCH-001 | C++20 brief vs C++23 source baseline | P1 | Architect + project owner | blocked | Audit C++23 feature use and upstream requirement; obtain owner decision before changing CMake. |
+| QQP-DOC-001 | Shared contract acknowledgement | P1 | Architect + Runtime + Content | needs_review | Contract v0.2 and DPAPI architecture decision are recorded; both workstreams still need to acknowledge ownership boundaries. |
+| QQP-PROD-001 | Hybrid product-reference requirements | P2 | Architect + project owner | queued | Product/version/source remain unspecified; do not infer dimensions or UI behavior. |
+
+### Autonomous execution and tool capability
+
+- The repository contains .github/workflows/build.yml with Windows MSVC and MinGW build/test jobs, but no Actions runs have been recorded for the inspected branches.
+- The connected GitHub toolset exposes repository/branch/PR/file/status reads and feature-branch documentation/source writes. No workflow-dispatch action was found.
+- No local compiler, Qt SDK, Windows runner, PowerShell, or game installation is available in this session.
+- No project-owned durable task queue, worker adapter, scheduler, restart recovery service, independent QA daemon or autonomous execution without an open session has been implemented or verified.
+- Current durable state remains Markdown checkpoints and GitHub PRs. Do not claim always-on autonomy.
+
+### Next execution order
+
+1. Runtime updates PR #8's stale description/checkpoint and provides feasible regression coverage plus Windows CI evidence.
+2. Runtime declares exact account persistence/authentication file ownership for QQP-SEC-001; only then should shared SecretStore implementation begin.
+3. Content acknowledges contract v0.2 and resolves the QQ-owned CurseForge credential design.
+4. PR #2 author fixes path-prefix validation and read-budget enforcement; add abort and concurrent-mutation tests; Architect repeats independent review.
+5. Obtain real Windows MSVC/MinGW build and CTest results. Do not merge any Draft PR without explicit user approval.
