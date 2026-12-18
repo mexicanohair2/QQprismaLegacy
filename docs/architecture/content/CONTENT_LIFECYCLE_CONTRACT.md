@@ -31,20 +31,28 @@ Dedicated services for backup catalogs/retention, config history/restore, persis
 
 Provider identities are namespaced: modrinth:<project-id>, curseforge:<project-id>, local:<stable-fingerprint>. Project identity and provider file/version identity are distinct from a local filename. Records include name, provider IDs, version, loader set, Minecraft constraints, dependency declarations, declared hashes, resolved local path, enabled state and update state. Unknown metadata remains unknown; it is never treated as compatible.
 
-### Lifecycle
+### Task lifecycle and signals
 
-Mutating operations follow:
-Created → Validating → Planning → AwaitingConfirmation → Executing → Verifying → Committed.
+Follow the proposed cross-module contract in `docs/architecture/QQPRISMA_FUNCTIONAL_CONTRACT.md` (currently present on the separate Draft PR #4 branch, not yet merged). Use Prism's existing `Task`, `SequentialTask`, `ConcurrentTask` and `Task::State`; do not introduce a parallel operation-state enum or task manager.
 
-Terminal alternatives: Rejected, Cancelled, Failed, RolledBack, NeedsRecovery.
+State mapping:
+- `Inactive`: created, not scheduled.
+- `Running`: executing.
+- `Succeeded`: requested work committed successfully.
+- `Failed`: operation failed with a safe actionable reason.
+- `AbortedByUser`: cancellation accepted and cleanup reached a safe terminal point.
 
-Planning is side-effect free. The UI receives a complete preview before confirmation. Execution stages writes or journals them; existing files are preserved before replacement. Cancellation must leave the original state or a recoverable journal. No automatic destructive fix is allowed.
+Reuse the existing Task signals: `started`, `progress`, `status`, `details`, `stepProgress`, `warningLogged`, `succeeded`, `failed`, `aborted`, `finished`, and `abortStatusChanged`. In particular, `finished()` is terminal, not success. Cancellation is cooperative; disable cancellation during a non-interruptible commit section and preserve staging/recovery data if cleanup fails.
 
-Common errors: invalid input, unsupported format, provider/network failure, missing API key, rate limit, malformed metadata, checksum mismatch, incompatible target, missing dependency, conflict, permission denied, insufficient space, archive limit exceeded, path escape, symlink rejected, cancelled and recovery required.
+Domain-specific result data may express outcomes such as `NoChanges`, `PartiallyRecovered` or `NeedsUserAction`, but must not contradict Task state.
+
+### Errors
+
+Use existing `Result<T>` / `std::expected` conventions at service boundaries where practical. Map failures to the shared categories: `InvalidInput`, `NotFound`, `PermissionDenied`, `NetworkFailure`, `ProviderFailure`, `IntegrityFailure`, `Incompatible`, `StorageFailure`, `Cancelled`, `Conflict`, `SecurityViolation`, and `InternalError`. UI receives a stable category, safe message and optional remediation hint. Never expose tokens, authorization headers or signed URLs.
 
 ### Events
 
-Proposed instance-scoped events: ContentPlanReady, ContentOperationStarted, ContentOperationProgress, ContentOperationCommitted, ContentOperationCancelled, ContentOperationFailed, ModInventoryChanged, ModSetChanged, BackupCreated, BackupVerified, BackupRestored, WorldInventoryChanged, ConfigVersionCreated, LogAnalysisCompleted and ServerPackPreviewReady. Event transport is Runtime contract required; do not introduce a second application-wide event bus without approval.
+Runtime owns launch/session events; Content consumes them through the shared EventContract. Content-specific signals/events must reuse existing Qt/Task patterns and be proposed to Master before introducing shared event types. Do not introduce a second application-wide event bus.
 
 ## 4. Service contracts
 
@@ -100,11 +108,45 @@ Do not execute scripts, installers, JARs or other payloads during import. A mod 
 
 Use documented APIs and honor rate limits, file availability and provider terms. CurseForge credentials must come from an approved secret/config mechanism and must never be committed or logged. The current upstream-derived CMake file contains a CurseForge key described by the upstream README as specific to Prism Launcher. It is unsuitable for a QQPrisma release; do not ship it. A QQPrisma-owned credential path is a release prerequisite. Preserve provider attribution and license metadata; redistribution must follow provider and file terms.
 
-## 7. Runtime integration requirements
+## 7. Mapping to the shared functional contract
+
+The cross-module contract assigns shared primitives to Master Architect. This workstream consumes them and must not create parallel implementations.
+
+| Shared boundary | Owner under shared contract | Content workstream action |
+|---|---|---|
+| Instance identity / instance registry | Runtime / Prism Core | Consume `MinecraftInstance` and existing instance identity; no new Instance Manager. |
+| Task lifecycle and cancellation | Prism Core / Master coordination | Extend existing Task subclasses and signals. |
+| PathPolicy / canonical containment | Master Architect | Consume approved helper; do not add a competing path-sandbox framework. |
+| ArchivePolicy / bounded extraction | Master Architect | Integrate existing ArchiveReader/Writer and approved policy; do not independently redefine global archive rules. |
+| OperationPlan / OperationJournal | Master Architect | Supply domain plan data and consume transaction primitives once approved. |
+| EventContract / launch-session events | Runtime + Master | Subscribe to Runtime lifecycle; do not infer session end from log timestamps. |
+| SecretStore | Master Architect | Use only approved provider credential boundary; never persist API secrets in generic JSON. |
+| ContentProviderService / DependencyPlanner / ContentTransactionService | Content Engineer | Map these logical boundaries to existing Modrinth/Flame APIs and GetModDependenciesTask before adding new classes. |
+| ModpackService / MigrationService | Content Engineer | Extend InstanceImportTask and existing pack-index/export paths. |
+| BackupService / WorldService / ConfigHistoryService / DiagnosticsService | Content Engineer | New domain functionality where audit confirms a gap; use shared path and transaction primitives. |
+
+### Current source map on develop
+
+| Existing source | Confirmed responsibility / limitation |
+|---|---|
+| `launcher/modplatform/modrinth/ModrinthAPI.*` | Modrinth provider API adapter and existing project/version operations. |
+| `launcher/modplatform/flame/FlameAPI.*` | Existing CurseForge/Flame provider integration; credentials and provider terms require separate release review. |
+| `launcher/minecraft/mod/tasks/GetModDependenciesTask.*` | SequentialTask-based dependency retrieval; reads Minecraft version and loader compatibility, selects provider API by resource provider. Not yet proven to be a complete immutable resolver/transaction planner. |
+| `launcher/minecraft/mod/Resource.*`, `Mod.*`, `ModFolderModel.*` | Existing local resource/mod models and inventory UI model; extend rather than duplicate. |
+| `launcher/InstanceImportTask.*` | Existing import paths for MultiMC, Technic, Flame, Modrinth and ZIP. ATLauncher/GDLauncher migration is not established by this class. |
+| `launcher/modplatform/modrinth/ModrinthPackIndex.*`, `launcher/modplatform/flame/FlamePackIndex.*` | Existing provider manifest parsing entry points. |
+| `launcher/archive/ArchiveReader.*`, `ArchiveWriter.*`, `ExtractZipTask.*`, `ExportToZipTask.*` | Existing archive infrastructure; global safety policy belongs to Master. |
+| `launcher/minecraft/World.*`, `WorldList.*`, `WorldTasks.*` | Existing world model and operations; no claim of backup/retention service. |
+| `launcher/logs/LogParser.*` | Parses structured/plain/partial log records; does not itself diagnose root causes. |
+| `tests/CMakeLists.txt` | Existing Qt LauncherTests source registry; shared CMake edits require Master coordination. |
+
+Source-level inspection only; no build or runtime behavior is inferred from file presence.
+
+## 8. Runtime integration requirements
 
 Written agreement is required for: InstanceId lookup/lifetime; instance-root filesystem capability; instance busy/lock and safe-point behavior; launch completion event and exit metadata for post-session backup; task progress/cancellation/error conventions; Java metadata for server-pack validation; and event delivery. Content services must not create another Instance Manager, Launch Manager, Java manager or process supervisor.
 
-## 8. Delivery sequence
+## 9. Delivery sequence
 
 0. Contract alignment: obtain the missing functional contract, review Runtime boundaries with Master, reconcile C++23 versus requested C++20, and resolve the provider-key release blocker.
 1. Safe foundations: operation journal, path sandbox, archive limits, hash verification and focused tests.
@@ -115,10 +157,10 @@ Written agreement is required for: InstanceId lookup/lifetime; instance-root fil
 
 The 24 acceptance scenarios from the engineering brief remain mandatory. A test is passed only after execution in CI or a reproducible local build. Source inspection is not a test result.
 
-## 9. Current blockers and decisions
+## 10. Current blockers and decisions
 
-- docs/architecture/QQPRISMA_FUNCTIONAL_CONTRACT.md is absent on audited develop.
-- Runtime Engineer/Master API agreement is not available in the repository.
+- The proposed shared functional contract is on Draft PR #4 branch `architecture/functional-matrix-contract-20261218`; it is not yet in develop. This document aligns to its current v0.1 proposal and remains subject to Master approval.
+- Runtime launch/session event implementation and final Master approval remain pending; consume only agreed interfaces.
 - The repository still contains upstream Prism Launcher branding and product text.
 - CMake configures C++23 and source uses C++23 facilities, conflicting with the requested C++20 baseline.
 - The upstream-specific CurseForge key must not ship in QQPrisma.
@@ -138,3 +180,15 @@ Observed reference patterns worth independently adapting to Qt/C++:
 - Server-pack generation inspects mod metadata and excludes known client-only content by default. A static list alone is not authoritative; QQPrisma must combine provider/environment metadata with a reviewable exception list and report uncertain classification.
 
 The reference code is not treated as a security authority or a compatibility specification. Each adapted workflow requires an independent Qt implementation, threat review and tests. No source code was copied from the reference repository.
+
+
+## 11. Checkpoint
+
+- Project: QQPrisma (`mexicanohair2/QQprisma`).
+- Workstream: Content & Lifecycle.
+- Branch: `feature/content-lifecycle-foundation`.
+- Base at last comparison: `develop` = `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Previous branch head: `f9ba18e318f8799253de68c6d6fe0fd9231395f9`.
+- Active deliverable: architecture contract and source map only.
+- Build/tests: not run; documentation-only change.
+- Next action: Master review of shared-contract alignment, then implement a small isolated DependencyResolver core without changing shared headers/CMake until ownership is granted.
