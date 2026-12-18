@@ -1,0 +1,205 @@
+# QQPrisma — Provider, Dependency and Import/Export Source Audit
+
+**Status:** source audit checkpoint v0.1; no implementation changes  
+**Baseline:** develop at `ca9f06ffbd768a261913b4b8791a84550c901584`  
+**Workstream:** Content & Lifecycle  
+**Scope:** Modrinth, CurseForge/Flame, dependency retrieval, modpack import/export and archive safety  
+**Reference:** shared functional contract proposed on Draft PR #4; subject to Master approval
+
+## 1. Executive findings
+
+The current Prism-derived baseline already has functional provider adapters and several import/export paths. The immediate gap is not “no mod manager”; it is the absence of a unified, preflighted content transaction that turns provider metadata into an explainable, complete plan and commits only after validation and confirmation.
+
+Highest-priority findings:
+
+1. `ResourceAPI` already defines common search/version/dependency contracts and provider implementations for Modrinth and Flame. Extend this abstraction; do not create a second provider registry.
+2. `GetModDependenciesTask` is an existing asynchronous dependency fetcher, not a strict resolver. It filters to REQUIRED dependencies, skips optional/incompatible/embedded/tool/include types, has a fixed recursion budget of 20, and removes unresolved dependencies after warnings. That behavior does not satisfy the requested “block if required dependency is unresolved” preflight invariant.
+3. Compatibility checks in the current task treat empty version metadata and empty loader metadata as permissive. For a strict new plan, missing metadata must be represented as unknown and require an explicit policy rather than silently proving compatibility.
+4. `InstanceImportTask` currently recognizes Modrinth, Flame/CurseForge, Technic and MultiMC formats. ATLauncher and GDLauncher are not handled by this importer.
+5. ZIP extraction already includes path-containment checks and link-target checks in the archive writer path. However, the inspected extraction flow does not establish hard limits for archive entry count, total expanded bytes, per-file bytes or nesting depth. These must be added through Master-owned ArchivePolicy, not a private competing implementation.
+6. Existing import extracts into a staging path and then dispatches to format processors. A complete user-facing immutable preview and explicit conflict/overwrite plan were not confirmed in this source pass.
+7. No source changes, CMake edits, test registration or runtime claims are made by this audit.
+
+## 2. Provider capability map
+
+| Capability | Modrinth | CurseForge / Flame | Current assessment |
+|---|---|---|---|
+| Provider abstraction | `ModrinthAPI : ResourceAPI` | `FlameAPI : ResourceAPI` | Shared `ResourceAPI` already exposes search, versions, dependency version, project metadata and categories. |
+| Search | `searchProjects(SearchArgs)` | `searchProjects(SearchArgs)` | Reuse shared arguments: resource type, offset, search, sorting, loaders, MC versions, side, categories and disclosure filters. |
+| Project metadata | `getProject`, `getProjects` | `getProject`, `getProjects`, optional extra info | Normalize provider IDs; do not assume project/file identifiers are interchangeable. |
+| Version lookup | `getVersionsURL`, hash-based current/latest version helpers | `getVersionsURL`, latest-version helper and file lookup helpers | Existing primitives; test filtering and provider-specific semantics before claiming parity. |
+| Dependency lookup | `getDependencyURL` through ResourceAPI | `getDependencyURL` through ResourceAPI | Current dependency task selects provider by each dependency's provider field. |
+| Hash metadata | `IndexedVersion.hashType/hash` | `IndexedVersion.hashType/hash` | Verify declared hash when available; absence is unknown, not integrity success. |
+| Loader / game metadata | `IndexedVersion.loaders/mcVersion` | Same plus side metadata | Unknown/empty metadata needs explicit unknown state in strict resolver. |
+| Modpack index | `ModrinthPackIndex` | `FlamePackIndex` | Parsing entry points exist; manifest conformance and threat tests still required. |
+| API credentials | No key requirement identified in inspected adapter header | Requires provider-approved key/credential path for protected endpoints | Do not embed Prism-owned credentials. No bypass of denied/private files. |
+| Rate-limit/error behavior | Requires fixture and runtime verification | Requires fixture and runtime verification | Not established by header presence alone. |
+
+### Existing API source entry points
+
+- `launcher/modplatform/ResourceAPI.h`
+- `launcher/modplatform/ModIndex.h`
+- `launcher/modplatform/modrinth/ModrinthAPI.h`
+- `launcher/modplatform/flame/FlameAPI.h`
+- `launcher/modplatform/modrinth/ModrinthPackIndex.h`
+- `launcher/modplatform/flame/FlamePackIndex.h`
+
+## 3. Dependency resolver gap analysis
+
+### Confirmed current behavior
+
+In `launcher/minecraft/mod/tasks/GetModDependenciesTask.cpp`:
+
+- Captures the selected instance's Minecraft version and supported loader set.
+- Reads existing mod metadata and filenames from resource models.
+- Selects Modrinth or Flame API according to provider identity.
+- Filters dependency declarations to `DependencyType::REQUIRED`.
+- Deduplicates known dependencies by provider/project or provider/version.
+- Recursively adds child dependency tasks through a SequentialTask structure.
+- Uses a fixed depth budget of 20.
+- Has special Fabric/Quilt override handling.
+- Checks local installation partly by metadata identity and partly by a permissive normalized filename comparison.
+
+### Gaps against QQPrisma acceptance requirements
+
+| Requirement | Current source behavior | Required change |
+|---|---|---|
+| Required dependency resolution | Failed lookups are warned and removed from the candidate list | Strict planning mode must return unresolved required nodes and block the install plan. |
+| Optional dependencies | Non-REQUIRED types are skipped | Surface as optional suggestions; require explicit selection/policy. |
+| Incompatibility declarations | Not incorporated into the current traversal | Add explicit conflict/incompatibility edges and block unresolved conflicts. |
+| Embedded/tool/include semantics | Skipped by the current REQUIRED-only filter | Preserve type metadata; define policy per type instead of treating all as irrelevant. |
+| Transitive graph | Recursive task expansion exists | Build an explicit graph with visited identities, provenance and deterministic ordering. |
+| Cycles | Duplicate loaded dependencies are skipped | Add explicit cycle detection and a diagnostic path; do not rely solely on de-duplication. |
+| Maximum depth | Hard-coded 20 | Configurable bounded limit with a distinct limit-exceeded result. |
+| Unknown MC/loader metadata | Empty version/loader metadata is accepted by the current compatibility predicate | Represent unknown separately; do not report proven compatibility. |
+| Filename collision | Lax filename matching is used as an installed heuristic | Use provider/project/file identity first; filename is only a warning-level fallback. |
+| Atomic bulk install | Not part of this task's contract | Produce immutable operation plan before any content mutation. |
+| Deterministic plan | No persisted plan/provenance contract found | Stable ordering, exact file IDs, hashes, source URLs/hosts and reasons per node. |
+
+**Important:** this audit does not claim the existing task is broken for its current UI workflow. It concludes that its current behavior is insufficient as the sole correctness gate for the stricter QQPrisma bulk-install contract.
+
+### Proposed boundary
+
+Implement a Content-owned `DependencyPlanner` (shared contract name) as a pure planning layer over normalized provider records and an installed inventory snapshot. It should return:
+- selected root projects and exact version/file IDs;
+- graph nodes and typed dependency edges;
+- installed nodes already satisfying constraints;
+- optional suggestions kept separate from required closure;
+- unresolved required nodes;
+- incompatible/conflicting nodes;
+- unknown metadata requiring user choice;
+- stable ordered download/install operations;
+- provenance and explanation for every decision.
+
+It must not download or write files. The existing provider adapters remain responsible for metadata retrieval. The Master-owned OperationPlan/OperationJournal and ArchivePolicy are consumed when available.
+
+## 4. Import and migration support
+
+### Confirmed current importer
+
+`launcher/InstanceImportTask.h/.cpp` recognizes:
+- Modrinth (`modrinth.index.json`);
+- Flame / CurseForge (`manifest.json`);
+- Technic (`bin/modpack.jar` or `bin/version.json`);
+- MultiMC (`instance.cfg`, including a detected root prefix);
+- generic ZIP as an archive input only when a recognized layout is found.
+
+The importer downloads remote archives into the existing metacache path, detects format, extracts into its staging path, then delegates to format-specific processors.
+
+### Not confirmed in this importer
+
+- ATLauncher;
+- GDLauncher;
+- general Prism-to-Prism migration as a distinct compatibility/report flow;
+- read-only preflight preview listing every imported file and overwrite collision;
+- explicit unknown-format diagnostic report;
+- guarantee that all original source metadata remains untouched for every processor failure path.
+
+These are audit gaps, not proof that no support exists elsewhere in the repository.
+
+### Migration design requirements
+
+- Source is read-only and never deleted or rewritten.
+- Detect source format and schema version before copying.
+- Generate preview: source identity, target instance, MC version, loader, mods, configs, worlds, ignored files and warnings.
+- Unknown fields are retained when safe or reported; do not silently discard them.
+- Stage to a new destination; never overwrite an existing instance without explicit preview and confirmation.
+- Keep a recovery journal if import fails after partial destination creation.
+- Reject symlink/reparse-point escapes and special archive entries.
+- Never execute imported scripts, installers or JAR files during migration.
+
+## 5. Archive and export threat model
+
+### Existing protections observed
+
+- `ExtractZipTask` extracts into a supplied output directory and checks the computed target path is within the target root.
+- `ArchiveReader::File::writeFile` checks link targets against the extraction root when a root is supplied.
+- Extraction tracks written paths and removes tracked files after an extraction error.
+- Cancellation is polled during archive entry processing.
+- `ExportToZipTask` supports explicit include/exclude inputs and removes its output archive after failure/cancellation.
+- Import uses a staging directory before format-specific processing.
+
+### Security controls not established by this source audit
+
+- hard archive entry-count limit;
+- total expanded-byte limit;
+- per-entry expanded-byte limit;
+- nesting-depth and path-length limits;
+- duplicate normalized path rejection;
+- explicit Windows reparse-point policy for all filesystem operations;
+- canonical-path recheck immediately before each write;
+- TOCTOU-resistant exclusive file creation;
+- checksum manifest verification for every imported file;
+- disk-space preflight;
+- export preview contract and exact manifest-to-archive verification.
+
+### Ownership and design
+
+These are cross-module filesystem/archive rules. Under the proposed shared contract, Master owns `PathPolicy`, `ArchivePolicy`, `OperationPlan` and `OperationJournal`. Content must not independently add competing global helpers or redefine extraction semantics.
+
+Content's responsibility is to provide pack-specific validation rules, expected file manifests, compatibility checks, export selections and operation previews through those shared primitives.
+
+## 6. Proposed content transaction flow
+
+1. **Inspect:** parse source/provider metadata without writing to the instance.
+2. **Resolve:** build dependency graph and compatibility result.
+3. **Plan:** generate immutable operation plan containing exact file IDs, URLs/allowed hosts, sizes, hashes, destination-relative paths, conflicts and rollback material.
+4. **Preview:** show additions, replacements, removals, optional dependencies, unknown metadata and estimated disk use.
+5. **Confirm:** require explicit user approval for the plan.
+6. **Stage:** download/extract only into a private staging root; do not execute payloads.
+7. **Verify:** enforce ArchivePolicy, allowed source policy, size and checksum checks; revalidate compatibility.
+8. **Commit:** use Master-owned transaction/journal primitives and existing Task cancellation semantics.
+9. **Recover:** preserve old files and recovery metadata until verification succeeds; report NeedsUserAction if rollback cannot complete.
+
+No service should mutate the active instance while a game session owns it unless Runtime exposes an approved lock/safe-point contract.
+
+## 7. Priority and next implementation steps
+
+### P0 — contract / shared ownership
+- Master confirms PR #4 shared contract and assigns ownership of shared path/archive/transaction primitives.
+- Runtime confirms instance-busy/safe-point API and launch-session event shape.
+- Resolve provider credential path for CurseForge without shipping upstream Prism key.
+
+### P1 — content planning correctness
+- Add strict DependencyPlanner result model without modifying ResourceAPI or shared ModIndex models.
+- Build fixture-driven tests for required missing dependency, optional dependency, incompatibility, cycle, duplicate provider identity, unknown MC/loader metadata and depth limit.
+- Keep existing GetModDependenciesTask behavior intact until the new planner has tests and an agreed integration point.
+
+### P1 — archive policy integration
+- Obtain Master-owned ArchivePolicy API.
+- Add archive fixture tests for traversal, absolute paths, drive/UNC paths, symlink/hardlink escapes, duplicate normalized paths, entry-count/expanded-size limits and cancellation cleanup.
+- Do not edit `launcher/CMakeLists.txt` or `tests/CMakeLists.txt` without Master coordination.
+
+### P2 — import/export preview and migration
+- Add format capability report for Prism/MultiMC, Technic, Modrinth and CurseForge.
+- Investigate ATLauncher/GDLauncher layouts separately.
+- Add import preview, source-preservation tests and export manifest verification.
+
+## 8. Verification record
+
+- Source files were fetched from the `develop` ref listed above.
+- Source-level findings are documented with exact paths and behavior.
+- No code was changed.
+- No build, CTest, Windows runtime, archive fuzzing or provider integration tests were run.
+- All security gaps above are review/test requirements, not a claim of an exploitable vulnerability.
+
