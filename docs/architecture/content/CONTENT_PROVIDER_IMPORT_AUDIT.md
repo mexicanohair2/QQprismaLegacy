@@ -623,3 +623,71 @@ Remaining export verification requirements:
 - Export review is source-level only.
 - No malformed manifest, failed filesystem operation, update, export, build, CTest or Windows runtime test was executed.
 - This section is a source audit and handoff, not proof of data loss in a live instance. Independent QA remains `needs_review`.
+
+
+## 20. Sixth-pass transaction boundary audit — managed modpack update commit
+
+**Baseline:** `develop` at `ca9f06ffbd768a261913b4b8791a84550c901584`.  
+**Scope:** static call-chain inspection of `InstanceStaging`, `InstanceList::commitStagedInstance()`, `FS::overrideFolder()`, and the Flame/Modrinth update finish paths. No update was executed and no filesystem failure was injected.
+
+### Confirmed architecture: staging exists, but update commit is a recursive overlay
+
+The existing shared flow is:
+
+1. `InstanceList::getStagedInstancePath()` creates a unique directory under the configured instance root's `.tmp/<key>`.
+2. `InstanceStaging` passes that path into the provider creation task.
+3. The provider task downloads/extracts the new pack content into that staging directory.
+4. On child `succeeded()`, `InstanceStaging::commitWithRetry()` calls `InstanceList::commitStagedInstance()`.
+5. For a new instance, commit uses `FS::move(staging, destination)`.
+6. For an update, commit uses `FS::overrideFolder(destination, staging)`.
+
+The update path is therefore not a directory-level atomic swap. `FS::overrideFolder()` ensures the destination exists and invokes recursive `std::filesystem::copy` with `overwrite_existing`. It copies into the live instance tree, overwriting matching files in place. The helper does not create a replacement sibling tree and rename it atomically.
+
+**Evidence:**
+- `launcher/InstanceList.cpp`: `getStagedInstancePath()`, `InstanceStaging::childSucceeded()`, `commitWithRetry()`, and `commitStagedInstance()` (approximately lines 1060–1160).
+- `launcher/FileSystem.cpp`: `FS::overrideFolder()` uses recursive `copy_options::overwrite_existing` (approximately lines 1150–1175).
+- `launcher/modplatform/flame/FlameInstanceCreationTask.cpp` and `launcher/modplatform/modrinth/ModrinthInstanceCreationTask.cpp`: `finishInstall()` remove scheduled old files before the wrapper's later staged commit (approximately lines 842–864 and 549–572 respectively).
+
+### Finding E — old files are removed before the staged update commit
+
+**Status:** confirmed ordering; P1 data-preservation risk.
+
+Both provider `finishInstall()` methods delete `m_filesToRemove` from the existing instance after new provider files/metadata have been prepared, but before the child task reports success. The parent `InstanceStaging` only invokes `commitStagedInstance()` after child success.
+
+Consequently, a later failure in the remaining child work or in the parent staged commit can occur after old files have already been deleted. In particular:
+- Flame/Modrinth old conflicting files can already be removed before the staged directory is merged.
+- `FS::overrideFolder()` can fail part-way through recursive copy; its boolean result is propagated to `commitStagedInstance()`, but the destination may already contain a mixture of overwritten and old files.
+- There is no restoration of the pre-update files in the inspected provider finish methods or in `commitStagedInstance()`.
+
+This confirms the update sequence is not transactionally rollback-safe at the inspected boundary. It does **not** establish that a specific user's instance has been damaged.
+
+**Required Architect-owned remediation:** define a staged replacement/backup protocol that preserves the prior instance state through commit verification. Provider cleanup must be deferred or made reversible. The commit API must either perform an atomic same-volume swap where supported or persist enough recovery material to restore the prior tree after partial copy/rename failure. Do not implement a second journal/transaction coordinator in Content.
+
+### Finding F — failed staged commit leaves recovery/cleanup state unspecified
+
+**Status:** confirmed local control-flow gap; P1/P2 recovery concern.
+
+When `commitStagedInstance()` returns false, `InstanceStaging::commitWithRetry()` retries with backoff. On exhausting retries it emits task failure, but the inspected failure branch does not delete the staging directory, move it to a named recovery location, or persist a recovery record. The child-failure and child-abort handlers do delete the staging path, but they are not called for a parent commit failure.
+
+The commit failure can therefore leave a directory under `.tmp/<key>` without an explicit recovery record in this wrapper. Whether another startup maintenance path later removes or recovers such directories was not established in this pass.
+
+**Required remediation:** define a durable stale-staging policy: preserve the directory with a recovery marker and user-visible recovery option, or remove it only after proving the old destination is intact and no partial commit occurred. Add a deterministic test where commit fails after a partial destination write and verify both source staging and destination recovery behavior.
+
+### Finding G — successful update staging cleanup is not visible in the inspected wrapper
+
+**Status:** follow-up verification required; not yet classified as a confirmed leak.
+
+The update commit path calls recursive copy rather than move, and the success branch of `InstanceStaging::commitWithRetry()` emits success without deleting `m_stagingPath`. The inspected wrapper therefore does not clean the source staging directory after a successful override. A separate global cleanup mechanism may exist; it was not located or ruled out in this pass.
+
+**Required verification:** search startup/maintenance cleanup for `.tmp` and add a success-path assertion that staging is either removed or intentionally retained with a documented lifecycle.
+
+### Scope and ownership
+
+- The findings touch Architect-owned `InstanceList` and `FileSystem` transaction/commit behavior plus existing provider task sequencing.
+- No source code was modified.
+- Content may implement provider-side changes only after Architect publishes the approved transaction API and assigns an explicit provider-file window.
+- No shared path, filesystem, journal, transaction or CMake helper is introduced by this audit.
+
+### Verification boundary
+
+All findings are based on source inspection on the stated `develop` baseline. No fault injection, filesystem mutation, Windows test, build or CTest was performed. Independent QA remains `needs_review`.
