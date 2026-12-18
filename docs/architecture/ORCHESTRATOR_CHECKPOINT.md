@@ -698,3 +698,73 @@ Content can begin the five-file DependencyPlanner implementation now. Runtime st
 - No changes to `develop`, `main`, Bedrock PR #1, credentials, production data or another repository.
 - No PR merged, closed or marked ready.
 - PR #4 remains the only Master-owned architecture/checkpoint branch; PR #12 remains the isolated Master-owned ArchiveReader fix branch.
+
+
+## 25. Session restore and current live verification — 2026-12-18
+
+### Identity and base
+- Project: QQPrisma.
+- Repository: `mexicanohair2/QQprisma`.
+- Working/base branch: `develop`.
+- Confirmed `develop` is still exactly `ca9f06ffbd768a261913b4b8791a84550c901584`; compare against the expected base is identical (0 ahead / 0 behind).
+- The current open PR inventory contains #1–#12; all are Draft and none is merged. Bedrock PR #1 remains out of scope and untouched.
+
+### Current branch heads and compare counts
+| PR | Head SHA | Ahead / behind | Current note |
+|---|---|---:|---|
+| #2 | `ce2057d768b9e8bd04cea4f1df14f2248efcd9e5` | 70 / 0 | Instance DNA; prior path-safety and bounded-read QA findings remain open. |
+| #4 | `06d9432e1e13418065dd88e8a618230ffea466d4` before this checkpoint commit | 28 / 0 | Master architecture contract/checkpoint. |
+| #5 | `be8c79ebdca4b9c0313b5d27199f156b14d9d7cf` | 32 / 0 | DependencyPlanner; five implementation/test paths plus two Content docs. |
+| #8 | `be73c4fbf764bc1c23991d9459f313b2db17afff` | 21 / 0 | OAuth log redaction; nine changed paths. |
+| #9 | `1cfb20e62fc3335002d13f1dc1a76871b4a7be9a` | 2 / 0 | Java checker environment-log redaction. |
+| #10 | `58721ead367c5b78af3f48d02177e01653adf4ee` | 6 / 0 | Java runtime fallback; implementation plus Runtime checkpoint. |
+| #11 | `0a8ca916b475075bf9d6949a7b36a850c91e9821` | 2 / 0 | Loader Java compatibility aggregation audit. |
+| #12 | `2e5360174fae459858ef7105ae0160ad2a009956` | 6 / 0 | ArchiveReader terminal status propagation; exactly three changed paths. |
+
+### Independent Master QA this session
+
+**PR #5 — DependencyPlanner**
+- Re-fetched `DependencyPlanner.cpp`, `DependencyPlanner_test.cpp`, the shared contract and the Content lifecycle contract from their live branches.
+- Shared contract section 8.4.5 explicitly requires compatibility preflight for every node supplied in `input.nodes`; OPTIONAL candidates are not exempt. The implementation's all-node compatibility loop is therefore consistent with the approved contract. The previous false-positive QA finding remains withdrawn.
+- Current test source still has only the compatible OPTIONAL preservation case. It does not yet test an incompatible OPTIONAL candidate or an unknown-metadata OPTIONAL candidate. Requested regression tests remain pending; these should assert a blocking diagnostic while confirming the OPTIONAL node is absent from `installOrder`.
+- The PR body still contains stale wording that says the Master compatibility-scope concern conflicts with the contract. A correction request is already posted; no Content source files were edited.
+- Current PR #5 status checks and workflow runs are empty. No build/CTest evidence.
+
+**PR #12 — ArchiveReader**
+- Re-fetched `ArchiveReader.cpp`, `ArchiveReader_test.cpp`, and `tests/CMakeLists.txt` from the Master-owned branch.
+- Confirmed both `parse()` and `goToFile()` distinguish `ARCHIVE_EOF` from other terminal header statuses. Callback-requested early stop remains successful.
+- Six Qt test slots are present and `ArchiveReader_test.cpp` is registered in the test CMake file.
+- Static review found no new blocking defect in the changed control flow. This is source review only; Qt/CTest remains unrun.
+- PR #12 status checks and workflow runs are empty.
+
+**PR #10 — AutoInstallJava**
+- Re-fetched the latest implementation and Runtime checkpoint. Current branch compare is 6 commits ahead / 0 behind; implementation path is still `launcher/minecraft/launch/AutoInstallJava.cpp`.
+- Failure callback now removes the partial runtime, logs a safe warning and invokes `tryNextMajorJava()` while the parent task remains running. The existing `tryNextMajorJava()` running-state guard is retained.
+- Runtime checkpoint explicitly records that focused regression tests are blocked pending Architect approval of a narrow test seam and shared test-registration ownership. No tests were added or run.
+- PR #10 status checks and workflow runs are empty.
+
+**CI evidence**
+- Queried current PR #5, #8, #9, #10 and #12 heads. Combined status arrays and pull_request workflow-run arrays are empty for all queried commits.
+- This is no CI evidence; no passing CI/build/CTest is claimed.
+
+### Queue after this restore
+| Task ID | Priority | Status | Next action |
+|---|---:|---|---|
+| QQP-SEC-001 DPAPI SecretStore | P0 | blocked | Runtime contract v0.2 acknowledgement and exact account/auth file ownership list. |
+| QQP-CONT-002 CurseForge credential model | P0 | blocked | Owner decision on QQ-owned credential/distribution or fail-closed provider-disabled build. |
+| QQP-CI-001 Windows MSVC/MinGW CI | P0 | blocked | Need a real Windows runner/workflow and actual build/CTest evidence. |
+| QQP-CONT-001 DependencyPlanner | P0 | needs_review | Content adds incompatible/unknown OPTIONAL preflight tests and cleans stale PR description; Architect later coordinates CMake registration. |
+| QQP-SEC-002 OAuth redaction | P0 | needs_review | Independent Windows build/CTest and focused OAuth tests; PKCE S256 is source-confirmed only. |
+| QQP-ARCHIVE-001 ArchiveReader | P1 | needs_review | Run the six Qt tests on Windows and Linux; C API fixture checks do not replace this. |
+| QQP-QA-001 Instance DNA | P1 | needs_review | Fix platform-independent path validation and enforce byte budget during reads; add active task-abort and concurrent-growth tests. |
+| QQP-SEC-003 Java checker redaction | P1 | needs_review | Windows build/CTest. |
+| QQP-RUNTIME-001 Java fallback | P1 | needs_review | Architect-approved test seam, focused fallback tests and Windows build/CTest. |
+| QQP-ARCH-001 C++20 vs C++23 | P1 | blocked | Owner decision; source currently requires C++23 `std::expected`. |
+| QQP-DOC-001 Shared contract acknowledgement | P1 | in_progress | Content acknowledgement is present; Runtime acknowledgement remains outstanding. |
+| QQP-PROD-001 Hybrid product reference | P2 | queued | Product/version/source requirements remain unspecified. |
+
+### Scope and safety
+- No files on `develop` or `main` were changed.
+- No PR was merged, closed or marked ready.
+- No secrets, production data, Bedrock code or external repository were touched.
+- Master changed only the architecture/checkpoint documentation on its own PR #4 branch during this session.
