@@ -50,3 +50,10 @@ Independent review and Windows build/test evidence. Keep the PR Draft and unmerg
 - These are static source inspections only. No compiler, CMake, unit tests, CTest, live OAuth, or Windows execution was run. Independent QA remains `needs_review`.
 - Exact-head GitHub Actions lookup for this PR source SHA returned zero pull_request workflow runs.
 - No C++ source, shared API, CMake, `develop`, `main`, or production file was modified by this audit.
+
+
+## Independent Runtime static re-check — 2026-12-18 22:20 UTC+03
+
+- Re-fetched `launcher/java/JavaChecker.cpp` from the current branch and confirmed both process-environment dump patterns remain absent.
+- Current branch head: `3c3e894db48969a83e021cfdccb58c233cfeab07`; compare remains 3 ahead / 0 behind. Exact-head pull_request Actions lookup returned zero workflow runs.
+- Static inspection only. No compiler, CMake configure, unit test, CTest, or Windows runtime execution. Independent QA remains pending; keep Draft.
