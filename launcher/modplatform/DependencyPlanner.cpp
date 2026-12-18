@@ -126,6 +126,8 @@ Result<DependencyPlan> DependencyPlanner::build(const DependencyPlanInput& input
     DependencyPlan plan;
     plan.nodes = input.nodes;
     plan.edges = input.edges;
+    std::ranges::sort(plan.nodes, [](const auto& left, const auto& right) { return left.id < right.id; });
+    std::ranges::sort(plan.edges, [](const auto& left, const auto& right) { return edgeIdentity(left) < edgeIdentity(right); });
 
     QMap<QString, const DependencyPlanNode*> nodesById;
     for (const auto& node : input.nodes) {
@@ -160,6 +162,22 @@ Result<DependencyPlan> DependencyPlanner::build(const DependencyPlanInput& input
         }
         if (edge.targetNodeId && (edge.targetNodeId->isEmpty() || !nodesById.contains(*edge.targetNodeId))) {
             return std::unexpected(QStringLiteral("A dependency edge references a missing target node."));
+        }
+        if (edge.targetNodeId) {
+            const auto* sourceNode = nodesById.value(edge.sourceNodeId);
+            const auto* targetNode = nodesById.value(*edge.targetNodeId);
+            if (sourceNode->provider != targetNode->provider) {
+                return std::unexpected(QStringLiteral("A dependency edge crosses provider boundaries."));
+            }
+            const auto declaredProject = variantIdentity(edge.declaration.addonId);
+            const auto targetProject = variantIdentity(targetNode->version.addonId);
+            const auto declaredVersion = edge.declaration.version;
+            const auto targetVersion = targetNode->version.version;
+            const auto targetFile = variantIdentity(targetNode->version.fileId);
+            if ((!declaredProject.isEmpty() && declaredProject != targetProject) ||
+                (!declaredVersion.isEmpty() && declaredVersion != targetVersion && declaredVersion != targetFile)) {
+                return std::unexpected(QStringLiteral("A dependency edge target does not match its provider declaration."));
+            }
         }
         const auto identity = edgeIdentity(edge);
         if (edgeIds.contains(identity)) {
@@ -289,9 +307,12 @@ Result<DependencyPlan> DependencyPlanner::build(const DependencyPlanInput& input
         if (color.value(id, 0) == 0) visit(id);
     }
 
+    bool depthExceeded = false;
+    for (auto it = depth.cbegin(); it != depth.cend(); ++it) {
+        depthExceeded = depthExceeded || it.value() > input.limits.maxDepth;
+    }
     const bool overBudget = input.nodes.size() > input.limits.maxNodes ||
-                            input.edges.size() > input.limits.maxEdges ||
-                            std::ranges::any_of(depth, [&](const auto& item) { return item.value() > input.limits.maxDepth; });
+                            input.edges.size() > input.limits.maxEdges || depthExceeded;
 
     if (!hasCycle && !overBudget) {
         // Kahn's algorithm on dependency -> dependent edges.
