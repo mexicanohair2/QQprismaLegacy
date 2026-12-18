@@ -18,7 +18,7 @@ Complete the initial Runtime source audit and document the authentication persis
 
 - Prism Core already provides canonical instance, version/component, Java, account, launch, process, task and download/checksum primitives.
 - Runtime additions must reuse these systems; parallel managers are prohibited.
-- Microsoft account token and refresh-token values are serialized into the account-list JSON path through AccountData::saveState and AccountList::saveList. This does not meet QQPrisma's OS-protected secret-store requirement.
+- Microsoft account token, refresh-token and token extra-map values are serialized into the account-list JSON path through AccountData::saveState and AccountList::saveList. This does not meet QQPrisma's OS-protected secret-store requirement.
 - Qt 6.8 documents S256 as the default PKCE method, but the inspected application code does not pin it explicitly and the OAuth exchange/callback behavior is not integration-tested.
 - OAuth reply handlers log raw response bodies on errors; sanitize before release.
 - Java compatibility is metadata-driven through compatibleJavaMajors and the existing AutoInstallJava / VerifyJavaInstall path.
