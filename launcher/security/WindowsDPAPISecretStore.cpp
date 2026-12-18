@@ -75,6 +75,10 @@ SecretStoreError dpapiError(DWORD error)
         return makeError(SecretStoreErrorCode::AccessDenied,
                          QStringLiteral("Windows denied access to the protected secret."));
     }
+    if (error == ERROR_INVALID_DATA) {
+        return makeError(SecretStoreErrorCode::CorruptRecord,
+                         QStringLiteral("The protected-secret record could not be validated for this user."));
+    }
     return makeError(SecretStoreErrorCode::CryptoFailure,
                      QStringLiteral("Windows could not protect or unprotect the secret."));
 }
@@ -281,7 +285,7 @@ SecretStoreResult<QByteArray> WindowsDPAPISecretStore::read(const QString& secre
     }
 
     const auto ciphertextSize = readUInt32(envelope, MagicSize + 2);
-    if (ciphertextSize == 0 || ciphertextSize > MaxCiphertextSize ||
+    if (ciphertextSize == 0 || ciphertextSize > static_cast<quint32>(MaxCiphertextSize) ||
         static_cast<quint64>(ciphertextSize) != static_cast<quint64>(envelope.size() - HeaderSize)) {
         return std::unexpected(makeError(SecretStoreErrorCode::CorruptRecord,
                                          QStringLiteral("The protected-secret record length is invalid.")));
