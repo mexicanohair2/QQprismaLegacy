@@ -81,7 +81,7 @@ Required regression cases:
 ## Restore after checkpoint consolidation (2026-12-18)
 
 - The checkpoint consolidation commit was `880482226e38d028a581ef70591dd95074fb7a1a`. The subsequent status-note commit is `a27520913c67db9885cca2e10acdc746ecf57a37`; this is the current branch head.
-- PR #10 remains open, Draft and unmerged. Latest GitHub metadata currently reports `mergeable: false`; the compare API reports 16 ahead / 0 behind, so the reason for the mergeable value is not established.
+- PR #10 remains open, Draft and unmerged. Latest direct GitHub PR REST metadata reports `mergeable: true` and `mergeable_state: clean`; the compare API reports 16 ahead / 0 behind, so the reason for the mergeable value is not established.
 - The compare still contains exactly the two intended paths listed above.
 - GitHub Actions lookup for exact head `880482226e38d028a581ef70591dd95074fb7a1a` returned zero workflow runs.
 - The checkpoint was fetched back and its contents verified. Runtime source was unchanged by the documentation consolidation.
