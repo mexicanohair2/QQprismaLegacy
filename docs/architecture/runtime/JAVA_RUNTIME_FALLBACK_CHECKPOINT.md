@@ -7,7 +7,7 @@
 **Feature branch:** runtime/java-runtime-fallback-20261218
 **Implementation commit:** 88dcefcd0122cc2c6af98e73f29dc29095dccdea
 **Implementation branch head:** d4c2d65b6ae3e9723edd2c214ee3bbc9f495c8d3
-**Latest source change:** 137453309793b66c6ee0775f24db20ae2a2bbe38
+**Latest source change:** 272f220500a92c7fb221fe47cfbd958ac2b21dca
 **Status:** needs_review
 
 ## Problem
@@ -72,7 +72,7 @@ A second failure path was confirmed in the current develop implementation and co
 
 The updated branch behavior:
 1. Emits a fixed warning without logging provider-controlled metadata.
-2. During an update, if the existing Java executable is present, preserves it and selects the existing compatible runtime through setJavaPathFromPartial(). An incomplete directory without the executable is not treated as a valid installed runtime.
+2. During an update, if the existing Java executable is present, preserves it and selects that exact executable path through setJavaPath(existingJavaPath). An incomplete directory without the executable is not treated as a valid installed runtime.
 3. Otherwise, skips the unusable candidate and calls tryNextMajorJava().
 4. Does not delete the runtime directory in the Unknown case.
 
@@ -108,3 +108,17 @@ Coordinate with Architect on the smallest test seam and registration boundary fo
 - Workflow runs for the exact pre-note head returned zero.
 - Source was fetched back and confirmed: Unknown metadata does not delete the runtime; update preservation requires the Java executable; runtime task failure cleans the incomplete candidate before retrying.
 - No compile, CTest, live download, cancellation, or Windows execution was performed.
+
+## Exact-path preservation hardening (2026-12-18)
+
+The unsupported-metadata update path now passes the exact validated executable path to setJavaPath(). It no longer recomputes the path from compatibleJavaName, avoiding a possible mismatch between the metadata runtime directory name and the pack-profile alias.
+
+## Regression test architecture findings
+
+- Existing Qt tests are consolidated in tests/CMakeLists.txt through TEST_SOURCES, create_test_sourcelist(), and the LauncherTests executable.
+- Task_test.cpp demonstrates test-only Task subclasses and asynchronous completion assertions; JavaVersion_test.cpp demonstrates the QtTest data-driven style.
+- AutoInstallJava currently depends directly on APPLICATION, MinecraftInstance, PackProfile, the metadata index, filesystem paths, and concrete download task constructors. There is no injectable metadata/download seam or isolated fallback policy unit.
+- A meaningful regression test therefore requires either an Architect-approved narrow seam/refactor or a coordinated integration fixture. A detached test file that is not registered would not be executable and is not being presented as coverage.
+- Architect owns tests/CMakeLists.txt registration under the shared contract. No shared CMake file was modified.
+- Runtime test proposal: inject a small download-task factory and metadata candidate provider (or extract a pure fallback decision/state helper), then test failed candidate cleanup, retry while parent remains Running, abort cleanup, exhaustion, and preservation of an existing executable on Unknown metadata.
+
