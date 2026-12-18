@@ -679,3 +679,17 @@ Keep PR #1 Draft. Do not merge, change `develop`, trigger production deployment,
 - Independent QA: `needs_review`.
 - No task queue, scheduler, persistent worker, or always-on coordinator exists in this project.
 - PR #1 remains Draft. Do not merge or modify `develop` without explicit approval.
+
+
+## Orchestrator restoration — 2026-12-18 (post-checkpoint commit verification)
+
+### Final state after checkpoint commit
+- The checkpoint update itself created commit `6a480677fce149c11058e24b5f15c54b57317dfe`.
+- Working branch HEAD and PR #1 head were re-read and both match `6a480677fce149c11058e24b5f15c54b57317dfe`.
+- `develop` remains `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Compare now reports 21 commits ahead, 0 behind, with exactly the same six changed paths.
+- PR #1 remains open, Draft, unmerged. Direct GitHub REST PR response reports `mergeable: true`, `mergeable_state: clean`. A separate PR metadata wrapper returned `mergeable: false` in the same verification cycle; this is a connector inconsistency. The direct REST payload is recorded, but no merge action was taken.
+- Actions runs API filtered by the new head SHA returned `total_count: 0`; commit check-runs returned `total_count: 0`; combined commit statuses returned an empty list.
+- No workflow was dispatched. CI remains unexecuted.
+- The previous restoration subsection records the pre-checkpoint head `f21b6b5...`; this subsection supersedes it for current branch state.
+- Independent QA remains `needs_review`; no local or Windows runtime tests were run.
