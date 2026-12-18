@@ -102,6 +102,35 @@ private slots:
         QVERIFY(!result);
     }
 
+    void rejectsCiphertextCopiedToAnotherSecretReference()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        WindowsDPAPISecretStore store(directory.path());
+
+        const auto sourceReference = makeSecretReference();
+        const auto destinationReference = makeSecretReference();
+        QVERIFY(sourceReference != destinationReference);
+        QVERIFY(store.write(sourceReference, QByteArrayLiteral("source-secret-fixture")));
+        QVERIFY(store.write(destinationReference, QByteArrayLiteral("destination-secret-fixture")));
+
+        const auto sourcePath = QDir(directory.path()).filePath(sourceReference + QStringLiteral(".qqps"));
+        const auto destinationPath = QDir(directory.path()).filePath(destinationReference + QStringLiteral(".qqps"));
+        QFile sourceFile(sourcePath);
+        QVERIFY(sourceFile.open(QIODevice::ReadOnly));
+        const auto sourceRecord = sourceFile.readAll();
+        QVERIFY(!sourceRecord.isEmpty());
+        sourceFile.close();
+
+        QFile destinationFile(destinationPath);
+        QVERIFY(destinationFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QCOMPARE(destinationFile.write(sourceRecord), qint64(sourceRecord.size()));
+        destinationFile.close();
+
+        const auto result = store.read(destinationReference);
+        QVERIFY(!result);
+    }
+
     void rejectsCorruptEnvelope()
     {
         QTemporaryDir directory;
