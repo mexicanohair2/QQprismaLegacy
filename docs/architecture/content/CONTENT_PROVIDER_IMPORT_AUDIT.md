@@ -203,3 +203,50 @@ No service should mutate the active instance while a game session owns it unless
 - No build, CTest, Windows runtime, archive fuzzing or provider integration tests were run.
 - All security gaps above are review/test requirements, not a claim of an exploitable vulnerability.
 
+
+
+## 9. CurseForge credential provenance — focused source verification
+
+**Baseline:** `develop` at `ca9f06ffbd768a261913b4b8791a84550c901584`  
+**Status:** source-level finding; no credential value reproduced here and no runtime request was made.
+
+### Verified source chain
+
+1. Root `CMakeLists.txt` defines `Launcher_CURSEFORGE_API_KEY` with a non-empty default. The adjacent source comment explicitly states that the key was issued specifically for Prism Launcher and must be changed for derivative work.
+2. `buildconfig/BuildConfig.cpp.in` assigns that CMake value to `BuildConfig.FLAME_API_KEY`; `buildconfig/BuildConfig.h` exposes the field.
+3. `Application::getFlameAPIKey()` first reads the `FlameKeyOverride` setting and otherwise returns `BuildConfig.FLAME_API_KEY`.
+4. `ApiHeaderProxy::headers()` adds the `x-api-key` header for the exact CurseForge API host and the configured Forge CDN download host when Flame support is enabled.
+5. `Request::executeTask()` applies registered header proxies to each outgoing request. The redirect path re-enters request execution, where the proxy evaluates the new request host again.
+6. `FlameAPI` calls the common `Net::ApiRequest` helpers, which enable the API-header proxy.
+
+### Finding and impact
+
+A default QQPrisma build configured without an explicit replacement still inherits the Prism-issued CurseForge key through the CMake cache default and generated BuildConfig. The runtime override is a fallback override mechanism; its existence does not remove the inherited default. This is a confirmed derivative-build credential provenance issue, not a speculative search result.
+
+The inspected host gate is explicit: the key is attached only when the request host matches the configured CurseForge API host or the configured Forge CDN host. This source review does not establish whether every provider endpoint, redirect, or current CurseForge policy is correct; no live request was made.
+
+### Required disposition before release
+
+- Do not ship the inherited Prism-issued key in QQPrisma artifacts.
+- Master/owner must select an approved QQ-owned CurseForge credential and distribution model, or a supported user-supplied-key flow; verify current CurseForge terms and rate-limit requirements before implementation.
+- Make the QQ build configuration fail closed when no approved key is configured, or explicitly disable CurseForge capability for that build. Do not silently fall back to the Prism key.
+- Keep the key out of source control, public logs, diagnostics and error messages. Treat a compiled desktop API key as extractable; do not describe it as a securely hidden secret.
+- Any change to root `CMakeLists.txt`, shared BuildConfig, provider capability flags or settings UI requires Master file-ownership coordination. No such code change was made in this Content branch.
+
+### Evidence paths and line anchors
+
+- `CMakeLists.txt`: lines 277–280 — derivative-work notice and Prism-specific default.
+- `buildconfig/BuildConfig.cpp.in`: line 91 — CMake substitution into BuildConfig.
+- `buildconfig/BuildConfig.h`: lines 130–133 — FLAME_API_KEY field.
+- `launcher/Application.cpp`: lines 1924–1933 — override then BuildConfig fallback.
+- `launcher/net/ApiHeaderProxy.h`: lines 48–56 — host-gated x-api-key header.
+- `launcher/net/Request.cpp`: lines 117–167 — per-request header-proxy application.
+- `launcher/modplatform/flame/FlameAPI.cpp`: provider requests use Net::ApiRequest.
+
+### Verification boundary
+
+- Source files fetched from the stated `develop` SHA: verified.
+- Build-time value flow and request-header flow: verified by source inspection.
+- No key value copied into this document.
+- No CMake, BuildConfig, API-header, provider or settings code changed.
+- No build, CI, provider request or live API-key validation was run.
