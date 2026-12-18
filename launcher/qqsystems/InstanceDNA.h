@@ -2,49 +2,166 @@
 
 #pragma once
 
+#include <QDateTime>
 #include <QJsonObject>
 #include <QList>
+#include <QMutex>
 #include <QString>
 
+#include <atomic>
+#include <functional>
+#include <optional>
+
 #include "Result.h"
+#include "tasks/Task.h"
+
+class MinecraftInstance;
 
 namespace QQSystems {
 
-struct InstanceDNAFile {
+enum class InstanceDNAArtifactCategory {
+    Mods,
+    JarMods,
+    ResourcePacks,
+    ShaderPacks,
+    TexturePacks,
+};
+
+enum class InstanceDNAChangeKind {
+    Added,
+    Removed,
+    Changed,
+};
+
+struct InstanceDNAComponent {
+    QString uid;
+    QString version;
+    bool enabled = true;
+    bool dependencyOnly = false;
+};
+
+struct InstanceDNAJava {
+    bool available = false;
+    QString version;
+    int majorVersion = 0;
+};
+
+struct InstanceDNAArtifactRoot {
+    InstanceDNAArtifactCategory category;
+    QString absolutePath;
+};
+
+struct InstanceDNAWarning {
+    QString code;
+    InstanceDNAArtifactCategory category;
+    QString relativePath;
+};
+
+struct InstanceDNAArtifact {
+    InstanceDNAArtifactCategory category;
     QString relativePath;
     qint64 size = 0;
     QString sha256;
 };
 
+struct InstanceDNAScanOptions {
+    qint64 maxFileCount = 100000;
+    qint64 maxTotalBytes = 8LL * 1024 * 1024 * 1024;
+    std::function<bool()> isCancelled;
+};
+
+struct InstanceDNARequest {
+    QString instanceRoot;
+    QString instanceUuid;
+    QString minecraftVersion;
+    QList<InstanceDNAComponent> components;
+    InstanceDNAJava java;
+    QList<InstanceDNAArtifactRoot> artifactRoots;
+    QList<InstanceDNAWarning> initialWarnings;
+    QDateTime capturedAtUtc;
+    InstanceDNAScanOptions options;
+};
+
 struct InstanceDNAManifest {
     int schemaVersion = 1;
-    QString instanceId;
-    QJsonObject metadata;
-    QList<InstanceDNAFile> files;
+    QString instanceUuid;
+    QDateTime capturedAtUtc;
+    QString minecraftVersion;
+    QList<InstanceDNAComponent> components;
+    InstanceDNAJava java;
+    QList<InstanceDNAArtifact> artifacts;
+    QList<InstanceDNAWarning> warnings;
     QString fingerprint;
 
     QJsonObject toJson() const;
 };
 
-struct InstanceDNAScanOptions {
-    // Refuse to produce a partial fingerprint when these safety bounds are exceeded.
-    qint64 maxFileCount = 100000;
-    qint64 maxTotalBytes = 8LL * 1024 * 1024 * 1024;
+struct InstanceDNAComponentChange {
+    InstanceDNAChangeKind kind;
+    QString uid;
+    QString previousVersion;
+    QString currentVersion;
 };
 
+struct InstanceDNAArtifactChange {
+    InstanceDNAChangeKind kind;
+    InstanceDNAArtifactCategory category;
+    QString relativePath;
+    QString previousSha256;
+    QString currentSha256;
+};
+
+struct InstanceDNAComparison {
+    bool instanceIdentityChanged = false;
+    bool minecraftVersionChanged = false;
+    bool javaChanged = false;
+    QList<InstanceDNAComponentChange> components;
+    QList<InstanceDNAArtifactChange> artifacts;
+};
+
+QString instanceDNAArtifactCategoryName(InstanceDNAArtifactCategory category);
+
 /**
- * Creates a read-only, deterministic fingerprint of stable instance files.
- *
- * World saves, logs, screenshots, caches and temporary data are excluded.
- * Symlinks and files resolving outside the canonical instance root are skipped.
- * Any unreadable or concurrently modified included file fails the whole scan.
- *
- * The digest identifies bytes; it is not a security or trust assessment.
+ * Builds typed DNA inputs from Prism's existing instance, component and Java APIs.
+ * Only dedicated mod/resource directories are included; config roots are not scanned.
  */
-Result<InstanceDNAManifest> createInstanceDNAManifest(
-    const QString& instanceRoot,
-    const QString& instanceId,
-    const QJsonObject& metadata = {},
+InstanceDNARequest makeInstanceDNARequest(
+    const MinecraftInstance& instance,
     const InstanceDNAScanOptions& options = {});
+
+/**
+ * Creates a read-only deterministic manifest from explicit, trusted artifact roots.
+ * Every root and descendant is canonicalized and constrained to the instance root.
+ */
+Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& request);
+
+InstanceDNAComparison compareInstanceDNAManifests(
+    const InstanceDNAManifest& before,
+    const InstanceDNAManifest& after);
+
+/**
+ * Runs manifest creation on Prism's task worker and supports cooperative cancellation.
+ * The result is available after the task emits finished/succeeded.
+ */
+class InstanceDNATask final : public Task {
+    Q_OBJECT
+
+public:
+    using Ptr = shared_qobject_ptr<InstanceDNATask>;
+
+    explicit InstanceDNATask(InstanceDNARequest request);
+
+    bool abort() override;
+    std::optional<InstanceDNAManifest> result() const;
+
+protected:
+    void executeTask() override;
+
+private:
+    InstanceDNARequest m_request;
+    std::atomic_bool m_cancelRequested{ false };
+    mutable QMutex m_resultMutex;
+    std::optional<InstanceDNAManifest> m_result;
+};
 
 }  // namespace QQSystems
