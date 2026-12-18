@@ -349,6 +349,91 @@ private slots:
         QCOMPARE(a->installOrder.size(), 3);
     }
 
+    void selfLoopBlocksPlan()
+    {
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        auto input = inputFor(root);
+        input.edges.append(edge(root, &root));
+
+        const auto result = DependencyPlanner::build(input);
+        QVERIFY(result);
+        QVERIFY(!result->isExecutable());
+        QVERIFY(hasDiagnostic(*result, DependencyPlanDiagnosticCode::DependencyCycle));
+    }
+
+    void transitiveCycleBlocksPlan()
+    {
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto middle = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("middle"), QStringLiteral("middle-file"), QStringLiteral("middle-v"));
+        const auto leaf = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("leaf"), QStringLiteral("leaf-file"), QStringLiteral("leaf-v"));
+        auto input = inputFor(root);
+        input.nodes.append(middle);
+        input.nodes.append(leaf);
+        input.edges.append(edge(root, &middle));
+        input.edges.append(edge(middle, &leaf));
+        input.edges.append(edge(leaf, &root));
+
+        const auto result = DependencyPlanner::build(input);
+        QVERIFY(result);
+        QVERIFY(!result->isExecutable());
+        QVERIFY(hasDiagnostic(*result, DependencyPlanDiagnosticCode::DependencyCycle));
+    }
+
+    void duplicateNodeIdentityIsRejected()
+    {
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        auto input = inputFor(root);
+        input.nodes.append(root);
+        QVERIFY(!DependencyPlanner::build(input));
+    }
+
+    void missingRootAndEdgeReferencesAreRejected()
+    {
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        auto missingRoot = inputFor(root);
+        missingRoot.rootNodeIds = { QStringLiteral("not-present") };
+        QVERIFY(!DependencyPlanner::build(missingRoot));
+
+        auto missingSource = inputFor(root);
+        auto invalidSource = edge(root, nullptr);
+        invalidSource.sourceNodeId = QStringLiteral("not-present");
+        missingSource.edges.append(invalidSource);
+        QVERIFY(!DependencyPlanner::build(missingSource));
+
+        auto missingTarget = inputFor(root);
+        auto invalidTarget = edge(root, nullptr);
+        invalidTarget.targetNodeId = QStringLiteral("not-present");
+        missingTarget.edges.append(invalidTarget);
+        QVERIFY(!DependencyPlanner::build(missingTarget));
+    }
+
+    void dependencyDeclarationMustMatchResolvedTarget()
+    {
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto dependency = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("dependency"), QStringLiteral("dep-file"), QStringLiteral("dep-v"));
+        auto input = inputFor(root);
+        input.nodes.append(dependency);
+        auto invalidEdge = edge(root, &dependency);
+        invalidEdge.declaration.version = QStringLiteral("different-version");
+        input.edges.append(invalidEdge);
+
+        QVERIFY(!DependencyPlanner::build(input));
+    }
+
+    void incompatibleDeclarationConflictsWithInstalledTarget()
+    {
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto installed = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("installed"), QStringLiteral("installed-file"), QStringLiteral("installed-v"), true);
+        auto input = inputFor(root);
+        input.nodes.append(installed);
+        input.edges.append(edge(root, &installed, ModPlatform::DependencyType::INCOMPATIBLE));
+
+        const auto result = DependencyPlanner::build(input);
+        QVERIFY(result);
+        QVERIFY(!result->isExecutable());
+        QVERIFY(hasDiagnostic(*result, DependencyPlanDiagnosticCode::ConflictingIncompatibleDependency));
+    }
+
     void invalidLimitsAreRejected()
     {
         const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
