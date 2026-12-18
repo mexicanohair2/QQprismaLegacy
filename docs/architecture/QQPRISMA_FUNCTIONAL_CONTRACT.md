@@ -669,3 +669,62 @@ The planner tests must not use live Modrinth/CurseForge calls or real credential
 ### 8.6 Approval and handoff
 
 Master approves this five-new-file implementation boundary and the C++ data contract above. Content may begin implementation on its isolated feature branch after confirming the five paths are absent at its current branch head. Architect will review the new files and separately perform launcher/test CMake registration. Runtime acknowledgement of the shared contract remains outstanding. This approval does not authorize merge, production changes, provider credential changes or edits outside the five Content-owned files.
+
+
+## 9. Runtime staged Java replacement — Architect handoff (2026-12-18)
+
+**Status:** architecture decision and implementation handoff; no transaction implementation is claimed by this section.
+
+### 9.1 Source-backed baseline
+
+The current `develop` tree contains no `OperationPlan`, `OperationJournal`, or dedicated directory-replacement transaction implementation. These names currently describe required architecture boundaries, not existing reusable classes.
+
+The existing `FS::move()` helper is not a safe atomic-commit primitive: its implementation first attempts `std::filesystem::rename`, then may fall back to copy followed by deletion. A caller cannot rely on that helper to provide an atomic directory promotion or rollback guarantee.
+
+The Java download paths currently accept a destination directory directly:
+- `ManifestDownloadTask` creates/writes manifest files beneath its configured `m_final_path`.
+- `ArchiveDownloadTask` extracts the downloaded archive into its configured `m_final_path`.
+- The current `AutoInstallJava` failure cleanup can recursively delete the candidate `finalPath`.
+
+Consequently, an automatic update that targets an existing runtime directory can overwrite or delete the previously working installation when download/extraction fails. This is a P1 data-preservation risk, not merely a missing test.
+
+### 9.2 Required behavior
+
+Until a shared transaction implementation is available:
+
+1. Runtime must not pass an existing installed runtime directory to a download or extraction task.
+2. Runtime must not use `FS::move()` as proof of atomic promotion because its copy/delete fallback is not atomic.
+3. On update failure or cancellation, preserve the previously installed runtime. Do not recursively delete a path that may contain the last usable installation.
+4. If safe staging/promotion cannot be provided, fail the update safely and continue using the existing runtime when it is still valid. Do not silently downgrade to destructive in-place replacement.
+
+The eventual implementation must:
+
+1. Create a unique staging directory under the same managed runtime root/volume as the target.
+2. Download and extract only into staging; validate the completed candidate before promotion.
+3. Persist a bounded, versioned operation journal before each destructive rename/promotion transition.
+4. Preserve the old target as recoverable backup material until the new runtime has passed validation and its selection/persistence step has succeeded.
+5. Use strict same-volume rename operations for promotion; never silently fall back to copy/delete during the commit phase.
+6. Roll back on ordinary failure. If rollback fails, retain all recovery material and expose an explicit recovery-required result; never report success.
+7. Make cancellation cooperative during download/staging. Once the non-interruptible rename/commit phase starts, report `canAbort = false` until commit or rollback finishes.
+8. Recover interrupted operations from the durable journal on the next application start. Unknown, corrupt or path-escaping journal records must fail closed and must not trigger arbitrary deletion.
+
+### 9.3 Ownership and API boundary
+
+- Architect owns the shared `OperationPlan`, `OperationJournal`, strict rename/promotion primitive, typed errors, recovery semantics and shared test/CMake registration.
+- Runtime owns `AutoInstallJava` and Java download/install integration. Runtime supplies the managed runtime root, target identity, candidate validation and user-visible fallback behavior; it must not create a competing transaction manager.
+- Existing `FS::move()` remains available for its current semantics but is not approved for transactional commit.
+- No new shared implementation path or C++ signature is approved by this document alone. Architect must first map existing Prism filesystem/task abstractions, then publish the exact header/API and file ownership before Runtime integration begins.
+
+### 9.4 Required regression evidence
+
+The coordinated test suite must cover:
+- new install failure and cancellation leave no selected partial runtime;
+- update failure during manifest download preserves the old runtime;
+- update failure during archive download/extraction preserves the old runtime;
+- successful promotion retains the old runtime until candidate validation and selection succeed;
+- failure during either rename restores the old target or produces a recovery-required state without deleting recovery material;
+- interruption at each journal phase is recovered deterministically after restart;
+- path traversal, symlink/reparse-point substitution and cross-volume staging are rejected;
+- abort is accepted before commit and rejected once the non-interruptible commit phase begins.
+
+This handoff is not a claim that the transaction API, journal, recovery worker, test seam, or tests already exist. Implementation remains Architect-owned and must be reviewed independently before Runtime uses it.
