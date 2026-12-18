@@ -189,6 +189,9 @@ private slots:
         request.instanceUuid = QStringLiteral("instance-uuid");
         request.options.maxFileCount = 0;
         QVERIFY(!QQSystems::createInstanceDNAManifest(request).has_value());
+        request.options.maxFileCount = 10;
+        request.options.maxDirectoryCount = 0;
+        QVERIFY(!QQSystems::createInstanceDNAManifest(request).has_value());
     }
 
     void refusesPartialManifestWhenFileOrByteLimitExceeded()
