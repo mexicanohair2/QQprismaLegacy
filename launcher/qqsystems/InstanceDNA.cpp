@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 #include "minecraft/Component.h"
@@ -168,7 +169,7 @@ QJsonObject warningToJson(const InstanceDNAWarning& warning)
 {
     return {
         { QStringLiteral("code"), warning.code },
-        { QStringLiteral("category"), categoryName(warning.category) },
+        { QStringLiteral("category"), warning.category },
         { QStringLiteral("path"), warning.relativePath },
     };
 }
@@ -364,10 +365,9 @@ Result<InstanceDNAManifest> parseInstanceDNAManifest(const QJsonObject& json)
             !path.isString() || !isSafeRelativePath(path.toString(), true)) {
             return std::unexpected(QStringLiteral("Malformed Instance DNA warning record"));
         }
-        const auto category = categoryFromName(categoryValue.toString());
-        if (!category)
-            return std::unexpected(category.error());
-        manifest.warnings.append({ code.toString(), *category, path.toString() });
+        if (categoryValue.toString().isEmpty())
+            return std::unexpected(QStringLiteral("Instance DNA warning category is empty"));
+        manifest.warnings.append({ code.toString(), categoryValue.toString(), path.toString() });
     }
 
     std::sort(manifest.components.begin(), manifest.components.end(), [](const auto& left, const auto& right) {
@@ -415,7 +415,7 @@ InstanceDNARequest makeInstanceDNARequest(MinecraftInstance& instance, const Ins
     } else {
         request.initialWarnings.append({
             QStringLiteral("component-profile-unavailable"),
-            InstanceDNAArtifactCategory::Mods,
+            QStringLiteral("metadata"),
             {},
         });
     }
@@ -443,6 +443,18 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
 {
     if (request.instanceUuid.trimmed().isEmpty())
         return std::unexpected(QStringLiteral("Instance DNA requires a stable instance UUID"));
+    if (!QDir::isAbsolutePath(request.instanceRoot))
+        return std::unexpected(QStringLiteral("Instance root must be an absolute path"));
+    QSet<QString> componentIds;
+    for (const auto& component : request.components) {
+        if (component.uid.trimmed().isEmpty() || componentIds.contains(component.uid))
+            return std::unexpected(QStringLiteral("Instance DNA component IDs must be non-empty and unique"));
+        componentIds.insert(component.uid);
+    }
+    for (const auto& warning : request.initialWarnings) {
+        if (warning.code.isEmpty() || warning.category.isEmpty() || !isSafeRelativePath(warning.relativePath, true))
+            return std::unexpected(QStringLiteral("Invalid initial Instance DNA warning"));
+    }
     if (request.options.maxFileCount <= 0 || request.options.maxDirectoryCount <= 0 ||
         request.options.maxEntryCount <= 0 || request.options.maxTotalBytes <= 0) {
         return std::unexpected(QStringLiteral("Instance DNA scan limits must be positive"));
@@ -482,12 +494,14 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
 
         if (!QDir::isAbsolutePath(artifactRoot.absolutePath))
             return std::unexpected(QStringLiteral("Allowlisted artifact roots must be absolute paths"));
+        if (categoryName(artifactRoot.category) == QStringLiteral("unknown"))
+            return std::unexpected(QStringLiteral("Unknown Instance DNA artifact category"));
 
         const QFileInfo rootInfo(artifactRoot.absolutePath);
         if (!rootInfo.exists() || !rootInfo.isDir()) {
             manifest.warnings.append({
                 QStringLiteral("artifact-root-unavailable"),
-                artifactRoot.category,
+                categoryName(artifactRoot.category),
                 {},
             });
             continue;
@@ -499,7 +513,7 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
         if (*rootLinkState) {
             manifest.warnings.append({
                 QStringLiteral("artifact-root-link-omitted"),
-                artifactRoot.category,
+                categoryName(artifactRoot.category),
                 {},
             });
             continue;
@@ -541,7 +555,7 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
                 if (*linkState) {
                     manifest.warnings.append({
                         QStringLiteral("filesystem-link-omitted"),
-                        artifactRoot.category,
+                        categoryName(artifactRoot.category),
                         relativePath,
                     });
                     continue;
@@ -551,7 +565,7 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
                     !isWithin(canonicalInstanceRoot, canonicalEntry)) {
                     manifest.warnings.append({
                         QStringLiteral("path-outside-allowlisted-root-omitted"),
-                        artifactRoot.category,
+                        categoryName(artifactRoot.category),
                         relativePath,
                     });
                     continue;
@@ -613,7 +627,7 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
         if (left.code != right.code)
             return left.code < right.code;
         if (left.category != right.category)
-            return categoryName(left.category) < categoryName(right.category);
+            return left.category < right.category;
         return left.relativePath < right.relativePath;
     });
 
