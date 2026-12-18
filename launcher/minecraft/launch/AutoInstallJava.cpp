@@ -236,7 +236,7 @@ void AutoInstallJava::downloadJava(Meta::Version::Ptr version, QString javaName)
                     const auto existingJavaPath = FS::PathCombine(finalPath, "bin", JavaUtils::javaExecutable);
                     if (m_shouldCheckForUpdate && QFileInfo::exists(existingJavaPath)) {
                         // Keep the previously installed runtime when an update cannot be interpreted.
-                        setJavaPathFromPartial();
+                        setJavaPath(existingJavaPath);
                     } else {
                         // An unsupported provider format makes this candidate unusable, not every
                         // compatible Java major. Continue with the next candidate.
