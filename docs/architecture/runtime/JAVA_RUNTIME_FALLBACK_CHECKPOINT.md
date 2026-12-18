@@ -6,7 +6,7 @@
 **Base SHA:** ca9f06ffbd768a261913b4b8791a84550c901584
 **Feature branch:** runtime/java-runtime-fallback-20261218
 **Implementation commit:** 88dcefcd0122cc2c6af98e73f29dc29095dccdea
-**Current verified branch head:** d4c2d65b6ae3e9723edd2c214ee3bbc9f495c8d3
+**Implementation branch head inspected before this checkpoint-only refresh:** d4c2d65b6ae3e9723edd2c214ee3bbc9f495c8d3
 **Status:** needs_review
 
 ## Problem
@@ -40,9 +40,9 @@ The redundant second failure connection was removed. Existing successful-install
 - Confirmed the redundant direct failure connection in the runtime-download block is absent.
 - Confirmed `tryNextMajorJava()` retains its running-state guard and increments the compatible-major index.
 - Inspected `launcher/tasks/Task.cpp`: `Task::emitFailed()` sets `State::Failed` before emitting `failed`, confirming why the former handler order prevented fallback.
-- GitHub compare against `develop`: 3 commits ahead, 0 behind; exactly two changed paths.
+- At the source-review point, GitHub compare against `develop` was 3 commits ahead, 0 behind. The checkpoint-only refresh added one documentation commit; compare then reported 4 commits ahead, 0 behind, with exactly two changed paths.
 - Current `develop` is confirmed at `ca9f06ffbd768a261913b4b8791a84550c901584`.
-- GitHub Actions lookup for current PR head `d4c2d65b6ae3e9723edd2c214ee3bbc9f495c8d3` returned zero workflow runs.
+- GitHub Actions lookup for the implementation head `d4c2d65b6ae3e9723edd2c214ee3bbc9f495c8d3` and the checkpoint refresh commit returned zero workflow runs.
 - No CMake configure, compilation, CTest, Java metadata integration test or Windows runtime test was run.
 
 ## Regression-test investigation (2026-12-18)
