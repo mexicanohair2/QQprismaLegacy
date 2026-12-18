@@ -83,15 +83,25 @@ SecretStoreError dpapiError(DWORD error)
                      QStringLiteral("Windows could not protect or unprotect the secret."));
 }
 
-SecretStoreResult<QByteArray> protectPayload(const QByteArray& payload)
+QByteArray entropyForReference(const QString& secretReference)
 {
+    return QByteArrayLiteral("QQPrisma.SecretStore.v1:") + secretReference.toLower().toUtf8();
+}
+
+SecretStoreResult<QByteArray> protectPayload(const QByteArray& payload, const QString& secretReference)
+{
+    const auto entropyBytes = entropyForReference(secretReference);
     DATA_BLOB input{
         static_cast<DWORD>(payload.size()),
         reinterpret_cast<BYTE*>(const_cast<char*>(payload.constData()))
     };
+    DATA_BLOB entropy{
+        static_cast<DWORD>(entropyBytes.size()),
+        reinterpret_cast<BYTE*>(const_cast<char*>(entropyBytes.constData()))
+    };
     DATA_BLOB output{};
 
-    if (!CryptProtectData(&input, L"QQPrisma protected secret", nullptr, nullptr, nullptr,
+    if (!CryptProtectData(&input, L"QQPrisma protected secret", &entropy, nullptr, nullptr,
                           CRYPTPROTECT_UI_FORBIDDEN, &output)) {
         const auto error = GetLastError();
         return std::unexpected(dpapiError(error));
@@ -109,15 +119,20 @@ SecretStoreResult<QByteArray> protectPayload(const QByteArray& payload)
     return ciphertext;
 }
 
-SecretStoreResult<QByteArray> unprotectPayload(const QByteArray& ciphertext)
+SecretStoreResult<QByteArray> unprotectPayload(const QByteArray& ciphertext, const QString& secretReference)
 {
+    const auto entropyBytes = entropyForReference(secretReference);
     DATA_BLOB input{
         static_cast<DWORD>(ciphertext.size()),
         reinterpret_cast<BYTE*>(const_cast<char*>(ciphertext.constData()))
     };
+    DATA_BLOB entropy{
+        static_cast<DWORD>(entropyBytes.size()),
+        reinterpret_cast<BYTE*>(const_cast<char*>(entropyBytes.constData()))
+    };
     DATA_BLOB output{};
 
-    if (!CryptUnprotectData(&input, nullptr, nullptr, nullptr, nullptr,
+    if (!CryptUnprotectData(&input, nullptr, &entropy, nullptr, nullptr,
                             CRYPTPROTECT_UI_FORBIDDEN, &output)) {
         const auto error = GetLastError();
         return std::unexpected(dpapiError(error));
@@ -201,7 +216,7 @@ SecretStoreResult<> WindowsDPAPISecretStore::write(const QString& secretReferenc
     return std::unexpected(makeError(SecretStoreErrorCode::Unavailable,
                                      QStringLiteral("Protected secret storage is unavailable on this platform.")));
 #else
-    auto ciphertext = protectPayload(payload);
+    auto ciphertext = protectPayload(payload, secretReference);
     if (!ciphertext) {
         return std::unexpected(ciphertext.error());
     }
@@ -291,7 +306,7 @@ SecretStoreResult<QByteArray> WindowsDPAPISecretStore::read(const QString& secre
                                          QStringLiteral("The protected-secret record length is invalid.")));
     }
 
-    return unprotectPayload(envelope.mid(HeaderSize));
+    return unprotectPayload(envelope.mid(HeaderSize), secretReference);
 #endif
 }
 
