@@ -97,3 +97,32 @@ The two CMake files are shared integration points. Keep QQ Systems source files 
 - PR #1 is open Draft and not merged.
 - No local CMake configure, compilation, test execution, Windows runtime test or filesystem stress test was performed.
 - GitHub combined status query for the Bedrock head returned an empty statuses list; this is not proof of a successful CI run.
+
+
+## 8. Targeted source review addendum — 2026-12-18
+
+The following source-level details were verified after the initial audit:
+
+- `launcher/InstanceList.h/.cpp`: instance registry is a Qt model and already supports lookup, groups, trash/undo, deletion, staged instance paths, and committing staged instances.
+- `launcher/BaseInstance.h`: existing per-instance identity, settings, root/game paths, notes, playtime, last-launch state, and launch-related settings are available. These are useful inputs, but they are not a session-marker history or a complete DNA manifest.
+- `launcher/minecraft/MinecraftInstance.h/.cpp`: exposes mod/world/resource directory access, Java version access, Java arguments, launch environment, and `createLaunchTask`. Per-instance Java overrides and global passthrough settings are already registered.
+- `launcher/minecraft/WorldList.h/.cpp`: watches the world directory and exposes world metadata including size, last-played information and filesystem path. It explicitly surfaces symlink/hard-link warnings.
+- `launcher/minecraft/WorldTasks.cpp`: world import/copy/delete run as tasks. Copy uses the existing `World::install` path; no snapshot catalogue, ancestry, restore transaction or integrity record exists in these paths.
+- `launcher/minecraft/mod/Resource.h` and `Mod.h/.cpp`: resources carry status, provider, version, metadata and local details. This supports partial provenance display but does not itself persist a per-file installation event ledger.
+- `launcher/modplatform/helpers/HashUtils.h/.cpp`: SHA-256 is available; hashing is performed through Qt cryptographic hashing and a Task wrapper. The helper is not a canonical directory-manifest service.
+- `launcher/LaunchController.h/.cpp`, `launcher/launch/LaunchTask.h/.cpp`, and launch steps: the existing launch pipeline performs Java argument checks, account selection and staged launch execution. Contract evaluation should be inserted into this flow as a preflight service, not replace it.
+- `launcher/tasks/Task.h/.cpp`: existing Task supports progress, status, failure/success, abort state, and Qt runnable execution. New operations should reuse this API and define their own interruption recovery.
+- `launcher/PSaveFile.h`: wraps `QSaveFile` and is a useful atomic single-file persistence primitive; it does not provide a multi-file transaction.
+- `launcher/FileSystem.h`: provides copy/clone/link helpers. Link modes must not be interpreted as safe isolation or immutable content storage.
+
+### Updated implementation implications
+
+1. Instance DNA can be the first implementation, but should begin as a read-only deterministic manifest and comparison API. Do not add a generic recursive scan of all instance files.
+2. Mod Rehearsal must explicitly avoid the existing optional linked-folder modes for every mutable path.
+3. World Lineage must detect external links before snapshotting and produce independent snapshot data.
+4. Launch Contract should reuse effective settings and Java validation already exposed by MinecraftInstance/LaunchController.
+5. Provenance should preserve the distinction between provider-known metadata and locally unknown origin.
+6. Resource Memory needs a new reference-accounting and recovery design; existing caches or hash utilities are insufficient.
+7. Session Markers should add a per-session identity layer rather than overloading the existing free-form instance notes field.
+
+This addendum remains a source audit. No implementation or tests were performed by this review.
