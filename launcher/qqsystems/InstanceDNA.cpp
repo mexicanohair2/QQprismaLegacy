@@ -13,7 +13,7 @@
 #include <QSet>
 
 #include <algorithm>
-#include <limits>
+#include <utility>
 
 namespace QQSystems {
 namespace {
