@@ -250,3 +250,73 @@ The inspected host gate is explicit: the key is attached only when the request h
 - No key value copied into this document.
 - No CMake, BuildConfig, API-header, provider or settings code changed.
 - No build, CI, provider request or live API-key validation was run.
+
+
+## 10. Dependency traversal — second source pass (develop baseline)
+
+**Baseline:** `develop` at `ca9f06ffbd768a261913b4b8791a84550c901584`.  
+**Files re-read:** `GetModDependenciesTask.h/.cpp`, `ModIndex.h`, `ResourceAPI.h`.  
+**Status:** source-level behavior map; no runtime or provider request executed.
+
+### Existing model and provider boundary
+
+- `ModPlatform::Dependency` stores `addonId`, `DependencyType` and a provider-specific `version` field.
+- Dependency types currently include REQUIRED, OPTIONAL, INCOMPATIBLE, EMBEDDED, TOOL, INCLUDE and UNKNOWN.
+- `IndexedVersion` carries provider project/file IDs, Minecraft versions, loaders, file name, hash type/hash, dependency list and a side field used by Flame.
+- `ResourceAPI` already exposes provider-specific dependency-version lookup through `getDependencyVersion(DependencySearchArgs, Callback)`, plus project metadata lookup. Do not create a second HTTP/provider client for graph planning.
+- The current provider enum distinguishes MODRINTH and FLAME. Identity must therefore be provider-scoped; the same string ID from different providers is not the same project.
+
+### Existing `GetModDependenciesTask` behavior
+
+1. Captures the selected instance's Minecraft version and supported mod loaders.
+2. Collects metadata and filenames from the mod folder and other resource lists.
+3. Accepts a selected version when its version constraints match, but treats empty Minecraft/loader metadata permissively.
+4. Traverses only REQUIRED dependency declarations.
+5. Applies a hard-coded Fabric/Quilt override table for known provider IDs.
+6. De-duplicates mostly by provider + project ID, with a special provider + version key when a dependency has no project ID.
+7. Uses provider lookup tasks recursively through Prism's existing SequentialTask/task framework.
+8. Uses a recursion budget initialized to 20; when it reaches zero, the dependency is removed with a warning.
+9. Treats provider lookup failure or unresolved project metadata as a warning and removes the dependency candidate, rather than producing a strict, complete install-plan failure.
+10. Uses normalized filename comparisons as an additional local/selected-installed heuristic. This is useful UI assistance but is not a sufficiently strong identity proof for a deterministic bulk transaction.
+
+These behaviors are suitable context for the current UI task, but they do not by themselves constitute a strict, immutable dependency plan suitable for preview-and-commit.
+
+### DependencyPlanner design constraints (proposal; no public C++ signatures claimed)
+
+The first planner should be a deterministic, read-only graph builder over already-resolved provider metadata. Provider networking and Prism Task orchestration remain outside the pure graph core.
+
+- **Node identity:** provider + project ID when present; otherwise provider + exact version/file ID. Never de-duplicate across providers by a bare string ID.
+- **Selected artifact:** preserve the exact selected version/file identity, hash algorithm/value, loader and Minecraft compatibility metadata, filename and source provider.
+- **Edges:** preserve original dependency type and provider-specific requested ID/version. Do not collapse OPTIONAL, INCOMPATIBLE, EMBEDDED, TOOL, INCLUDE or UNKNOWN into REQUIRED.
+- **Required resolution:** a missing, failed, ambiguous or incompatible REQUIRED dependency must produce a blocking diagnostic; it must not silently disappear from an executable plan.
+- **Unknown compatibility:** missing Minecraft/loader metadata is UNKNOWN, not implicitly COMPATIBLE. The caller may present a review warning; the planner must not silently certify it.
+- **Installed inventory:** provider/project/file metadata is authoritative when available. Filename similarity is a hint only and must not satisfy a required edge without an explicit, explainable policy.
+- **Cycles:** detect graph cycles explicitly and return the involved node identities/edges. Do not recurse until a magic depth limit and silently omit nodes. A cycle must block a linear install order unless the transaction contract explicitly supports grouped atomic installation.
+- **Budgets:** use explicit node/edge/depth/network budgets. Exceeding any budget returns an incomplete/non-executable result with a typed diagnostic.
+- **Ordering:** produce a stable topological order for acyclic required edges, with deterministic tie-breaking by provider and canonical ID.
+- **Output:** immutable candidate plan plus diagnostics and provenance. The planner itself must not write, delete, download or mutate instance files.
+- **Cancellation:** provider/task orchestration owns cancellation; the pure graph builder must be bounded and deterministic.
+
+### Minimum fixture matrix before implementation can be accepted
+
+- single required dependency; transitive chain; shared transitive dependency; duplicate declaration.
+- same project ID in different providers; file-only dependency with empty project ID.
+- required missing project/version; provider network error; malformed provider metadata.
+- compatible, incompatible and unknown Minecraft version; compatible, incompatible and unknown loader.
+- OPTIONAL and INCOMPATIBLE declarations preserved without accidental auto-install.
+- EMBEDDED, TOOL, INCLUDE and UNKNOWN preserved for explicit provider-policy handling.
+- Fabric/Quilt override mapping and unknown override target.
+- direct cycle; longer cycle; shared-node cycle; self-loop.
+- installed exact provider identity vs filename-only fuzzy match.
+- max nodes, max edges, max depth and cancellation.
+- repeat the same fixture with reordered provider responses and assert byte-for-byte deterministic plan serialization.
+
+**Implementation gate:** the shared PR #4 v0.2 contract is Master-approved as architecture direction and has now been acknowledged by Content in PR #4. Exact shared result/error types, service signatures, source ownership and CMake/test registration still require Architect confirmation. The proposed isolated new-file list is recorded in the PR #4 Content acknowledgement; no shared headers or existing CMake files are claimed.
+
+## 11. Content workstream acknowledgement and current blockers
+
+- Content acknowledgement of PR #4 v0.2 was posted as a top-level PR #4 comment. It accepts the Content/Runtime/Architect ownership boundaries and explicitly limits the first implementation window to new DependencyPlanner-owned files, subject to Architect confirmation.
+- The acknowledgement is not merge approval and does not authorize edits to shared CMake/test registration, Runtime account/authentication files, `develop`, `main` or Bedrock work.
+- The CurseForge credential finding in section 9 remains a release blocker. The Prism-specific inherited default must not ship in QQPrisma. A QQ-owned approved credential/distribution decision or explicit disabled-provider build behavior is required; no key was copied or changed.
+- No DependencyPlanner source code has been created. No CMake/test registration has been changed. No provider request, build, CTest or Windows runtime test has been executed.
+- Independent QA status remains `needs_review`.
