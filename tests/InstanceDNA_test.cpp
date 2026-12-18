@@ -4,6 +4,7 @@
 
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QJsonArray>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -283,6 +284,23 @@ private slots:
         QCOMPARE(
             manifest->artifacts.first().sha256,
             QString::fromLatin1(QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex()));
+    }
+
+    void taskWrapperPublishesCompletedManifest()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QVERIFY(writeFile(root.filePath("mods/example.jar"), "data"));
+
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+        });
+        QQSystems::InstanceDNATask task(request);
+        task.start();
+
+        QVERIFY(task.wasSuccessful());
+        QVERIFY(task.result().has_value());
+        QCOMPARE(task.result()->artifacts.size(), 1);
     }
 
     void serializesTypedV1SchemaWithoutAbsolutePaths()
