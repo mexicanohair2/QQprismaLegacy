@@ -117,6 +117,30 @@ private slots:
         QCOMPARE(result->installOrder, QStringList({ root.id }));
     }
 
+    void sharedTransitiveDependencyIsInstalledOnce()
+    {
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto left = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("left"), QStringLiteral("left-file"), QStringLiteral("left-v"));
+        const auto right = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("right"), QStringLiteral("right-file"), QStringLiteral("right-v"));
+        const auto shared = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("shared"), QStringLiteral("shared-file"), QStringLiteral("shared-v"));
+        auto input = inputFor(root);
+        input.nodes.append(left);
+        input.nodes.append(right);
+        input.nodes.append(shared);
+        input.edges.append(edge(root, &left));
+        input.edges.append(edge(root, &right));
+        input.edges.append(edge(left, &shared));
+        input.edges.append(edge(right, &shared));
+
+        const auto result = DependencyPlanner::build(input);
+        QVERIFY(result);
+        QVERIFY(result->isExecutable());
+        QCOMPARE(result->installOrder.size(), 4);
+        QCOMPARE(result->installOrder.count(shared.id), 1);
+        QVERIFY(result->installOrder.indexOf(shared.id) < result->installOrder.indexOf(left.id));
+        QVERIFY(result->installOrder.indexOf(shared.id) < result->installOrder.indexOf(right.id));
+    }
+
     void unresolvedRequiredDependencyBlocksPlan()
     {
         const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
@@ -303,7 +327,7 @@ private slots:
         for (qsizetype i = 0; i < a->nodes.size(); ++i) QCOMPARE(a->nodes.at(i).id, b->nodes.at(i).id);
         for (qsizetype i = 0; i < a->edges.size(); ++i) {
             QCOMPARE(a->edges.at(i).sourceNodeId, b->edges.at(i).sourceNodeId);
-            QCOMPARE(a->edges.at(i).targetNodeId, b->edges.at(i).targetNodeId);
+            QVERIFY(a->edges.at(i).targetNodeId == b->edges.at(i).targetNodeId);
         }
         QCOMPARE(a->installOrder.size(), 3);
     }
