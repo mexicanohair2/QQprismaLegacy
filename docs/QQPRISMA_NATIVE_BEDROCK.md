@@ -546,3 +546,47 @@ This entry supersedes all earlier remote-state values above. It was checked agai
 
 ### Safety and release boundary
 Keep PR #1 Draft. Do not merge, change `develop`, trigger production deployment, guess Minecraft identity, launch arbitrary executables, alter Store/Xbox state, or touch Bedrock user data.
+
+## Orchestrator restoration — 2026-12-18
+
+### Identity and scope
+- Project: QQPrisma native Bedrock integration in Prism Launcher.
+- Repository: `mexicanohair2/QQPrisma` (GitHub API canonical name: `mexicanohair2/QQprisma`).
+- Working branch: `feature/qqprisma-native-bedrock`.
+- Base branch: `develop`.
+- Scope remains limited to native integration of the official Minecraft for Windows application; Java launch behavior must remain unchanged.
+- No other QQ project or repository is in scope.
+
+### Remote state verified during this session
+- PR #1 is open, Draft, and unmerged; head branch is `feature/qqprisma-native-bedrock`.
+- PR head before this checkpoint: `559b54f35c58b8a729f011b90df52ca45b5f2a87`.
+- Base/develop HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Compare: 17 commits ahead, 0 behind; merge base is `develop`.
+- Changed paths: this document, `launcher/CMakeLists.txt`, `launcher/bedrock/BedrockLauncherService.h`, `tests/BedrockLauncherService_test.cpp`, `tests/CMakeLists.txt`, and `tools/bedrock/Inspect-MinecraftForWindows.ps1`.
+- PR remains mergeable according to GitHub metadata; this is not build or test evidence.
+- `develop` has not been modified.
+
+### Additional source audit
+- Re-read the current Bedrock service contract, fake Qt test, CMake registration, diagnostic PowerShell script, `MainWindow.h/.cpp`, `MainWindow.ui`, and `DesktopServices.h/.cpp`.
+- MainWindow's current central UI is a single Java instance view hosted by the central widget layout; Java selection and launch actions are stored and routed through Java-specific state.
+- DesktopServices already contains a Windows Shell COM precedent, but no Bedrock AppsFolder enumeration or application activation adapter is present.
+- The diagnostic script enumerates current-user AppsFolder items by Minecraft display-name substring and cross-checks current-user Appx packages. It is read-only by inspection; it has not been run in Windows PowerShell.
+- The script's display-name filter is diagnostic only and is not sufficient production identity validation: similarly named Minecraft applications may appear. Production detection must validate the discovered AUMID's package family and application identity before activation.
+- The fake Qt test verifies result forwarding through a fake implementation; it does not test a concrete Windows adapter, app activation, or Java regression behavior.
+
+### CI and environment
+- GitHub Actions workflow runs for this PR head: zero for `pull_request` and zero for `push`.
+- Combined commit status returned zero status entries.
+- `.github/workflows/build.yml` defines `pull_request` and `workflow_dispatch` triggers and includes Windows MSVC and MinGW build/test matrix jobs.
+- The connected GitHub toolset exposes no workflow-dispatch action. No workflow was started.
+- No Windows runtime, CMake configure/build, linker, or Qt test execution was available in this session.
+- CI and all executable tests remain unexecuted, not passed.
+
+### Queue and next actions
+1. **P1 — Windows identity evidence:** blocked until `tools/bedrock/Inspect-MinecraftForWindows.ps1` is run on a real Windows machine and the Minecraft-filtered output is available.
+2. **P1 — Build/test evidence:** obtain a normal PR-triggered run or dispatch the existing Build workflow through GitHub Actions UI; inspect Windows build and CTest jobs.
+3. **P2 — Native Windows adapter:** after identity evidence, implement package/AUMID validation and documented app activation behind `BedrockLauncherService`; do not guess package identifiers.
+4. **P2 — Bedrock presentation and edition navigation:** begin only after the service adapter has a testable implementation; preserve the Java view/model/selection/launch path.
+- No task queue, scheduler, persistent worker, or always-on coordinator exists in this project. The current task state remains in this checkpoint document and GitHub PR; do not claim a permanent autonomous worker.
+- Independent QA: `needs_review`.
+- PR #1 remains Draft. Do not merge or modify `develop` without explicit approval.
