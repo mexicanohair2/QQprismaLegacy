@@ -628,3 +628,14 @@ Content can begin the five-file DependencyPlanner implementation now. Runtime st
 - No changes to `develop`, `main`, Bedrock PR #1, credentials, production data or another repository.
 - No PR merged, closed or marked ready.
 - PR #12 changes are isolated to the Master-owned branch; PR #5 Content files were inspected only.
+
+
+## 22. DependencyPlanner compatibility contract clarification — 2026-12-18
+
+- Content replied on PR #5 that its all-node compatibility loop follows the literal shared-contract rule in section 8.4.5: every supplied node receives compatibility validation, and incompatible/unknown metadata is blocking.
+- Master re-read the complete contract and confirms this is correct. The earlier independent QA statement that an unselected OPTIONAL candidate must not block was inconsistent with the approved contract and is withdrawn as a code defect.
+- The contract was clarified in this Master branch: every node deliberately supplied in `input.nodes`, including OPTIONAL-only and nodes outside the selected REQUIRED install closure, must pass compatibility preflight. OPTIONAL controls automatic installation only; it does not exempt a supplied candidate from compatibility validation.
+- Callers must pass a deliberate candidate set and must not mix unrelated search results into the planner input. If product requirements later prefer non-blocking optional suggestions, that is a semantic contract change requiring owner approval and updated tests, not an implementation-only adjustment.
+- PR #5 current source behavior is consistent with the clarified rule. Request Content to add regression tests proving: incompatible OPTIONAL candidate blocks with `IncompatibleArtifact`; unknown OPTIONAL candidate blocks with `UnknownCompatibility`; OPTIONAL candidate remains excluded from `installOrder`. Existing selected REQUIRED incompatibility/unknown tests remain valid.
+- Previous Master comment 7848626623 on PR #5 was corrected to withdraw the false-positive finding. No Content source files were changed by Master.
+- Latest PR #5 head at this review: `a2f13c1507f8935b9d27e71c905889455644b5dc`, 29 commits ahead / 0 behind. No build/CTest/CI evidence exists.
