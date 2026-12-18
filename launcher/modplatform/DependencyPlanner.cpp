@@ -194,6 +194,10 @@ Result<DependencyPlan> DependencyPlanner::build(const DependencyPlanInput& input
         addDiagnostic(plan, DependencyPlanDiagnosticCode::EdgeBudgetExceeded, {}, {},
                       QStringLiteral("Dependency graph exceeds the configured edge limit."));
     }
+    if (input.nodes.size() > input.limits.maxNodes || input.edges.size() > input.limits.maxEdges) {
+        sortDiagnostics(plan.diagnostics);
+        return plan;
+    }
 
     QMap<QString, QList<const DependencyPlanEdge*>> requiredEdges;
     QMap<QString, QList<const DependencyPlanEdge*>> outgoingEdges;
@@ -225,9 +229,12 @@ Result<DependencyPlan> DependencyPlanner::build(const DependencyPlanInput& input
             }
             const auto target = *edge->targetNodeId;
             if (!selected.contains(target)) {
+                const auto targetDepth = depth.value(source) + 1;
                 selected.insert(target);
-                depth.insert(target, depth.value(source) + 1);
-                queue.enqueue(target);
+                depth.insert(target, targetDepth);
+                if (targetDepth <= input.limits.maxDepth) {
+                    queue.enqueue(target);
+                }
             }
         }
     }
