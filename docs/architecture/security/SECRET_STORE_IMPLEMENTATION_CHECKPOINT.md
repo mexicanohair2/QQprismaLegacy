@@ -11,7 +11,7 @@ Scope: Architect-owned SecretStore primitive only
 - launcher/security/SecretStore.h: narrow opaque-payload contract, typed error codes, and UUID secret-reference generation.
 - launcher/security/WindowsDPAPISecretStore.h/.cpp: Windows CurrentUser DPAPI adapter.
 - Versioned bounded record envelope, strict UUID-derived filenames, and QSaveFile atomic replacement with direct-write fallback disabled.
-- DPAPI calls use CRYPTPROTECT_UI_FORBIDDEN and do not request machine scope.
+- DPAPI calls use CRYPTPROTECT_UI_FORBIDDEN, do not request machine scope, and bind ciphertext to the canonical secret UUID using fixed domain-separated optional entropy.
 - Unsupported platforms return an explicit Unavailable result.
 - Error messages are fixed safe messages; secret payloads and raw DPAPI error details are not logged or returned.
 - tests/SecretStore_test.cpp: platform-gated tests for UUID validation, size bounds, unsupported-platform behavior, DPAPI round-trip, missing/corrupt records, unsupported versions, ciphertext tampering, and removal.
@@ -55,3 +55,11 @@ These are intentionally separate from the primitive. Runtime owns account persis
 
 
 - Windows tamper regression test added in commit 0d1ca229e54fd951262db16bf6b8a20801de2748; it flips a byte in the DPAPI ciphertext and asserts that read fails. Source has been fetched back; execution remains unverified.
+
+
+## Record-reference binding hardening
+
+- Static review found that DPAPI optional entropy was initially null, so a valid encrypted record copied from reference A to reference B could be decrypted through B. Filename validation alone did not bind the ciphertext to the reference.
+- Fixed in commit 07810c59ee44321d1f4d4891b135eeaab6fdb58a: both CryptProtectData and CryptUnprotectData now use the same domain-separated entropy derived from the canonical lowercase UUID reference.
+- Added Windows regression test rejectsCiphertextCopiedToAnotherSecretReference() in commit 663db33e36e777645ce1aa11c1f75dc93e2889d9.
+- Source and test files require another fetch-back verification. The regression test has not been compiled or run; the security property is source-reviewed only.
