@@ -165,3 +165,8 @@ References:
 
 ### Queue update
 - `QQP-SEC-002`: source review advanced. The authorization-code flow's inherited Qt PKCE/state behavior is confirmed at source level; explicit S256 configuration and device-code flow review remain assigned to Runtime Engineer.
+
+
+## 12. Task tracking adapter limitation
+
+A GitHub Issue creation attempt for `QQP-SEC-001` returned HTTP 410: “Issues has been disabled in this repository.” No issue was created. The durable task queue therefore remains in this versioned checkpoint and PR #4; do not retry issue creation unless repository settings change.
