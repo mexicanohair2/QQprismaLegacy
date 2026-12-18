@@ -304,3 +304,59 @@ Implementation committed on `feature/qqprisma-system-features`:
 3. Exercise `InstanceDNATask` through Prism's real task runner, not only direct synchronous `start()`.
 4. Re-run independent QA against the then-current PR head.
 5. Keep PR #2 Draft and unmerged until these checks pass and the user explicitly authorizes any merge.
+
+
+## Orchestrator continuation — Windows junction test authored (2026-12-18)
+
+### Live state before this checkpoint update
+- Repository: `mexicanohair2/QQprisma`.
+- Base `develop`: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Working branch: `feature/qqprisma-system-features`.
+- Latest observed branch head before checkpoint write: `e3a0d4288d38c03c6c131badda9b7f07826f24fc`.
+- Comparison: 69 commits ahead, 0 behind `develop`.
+- PR #2: open, Draft, unmerged; head follows the working branch.
+- Actions workflow runs for the working branch: 0.
+- No workflow-dispatch action is exposed by the current GitHub connector. Fetching the workflow definition by API filename returned 404, although the workflow source file is readable from the branch.
+
+### Work completed
+- Added Windows-only Qt regression test `omitsWindowsDirectoryJunctionsAndRecordsWarning()` to `tests/InstanceDNA_test.cpp`.
+- The test creates a real directory junction using `cmd.exe /C mklink /J`, with its target outside the instance root.
+- It asserts that the junction target's file is excluded from the manifest and that `filesystem-link-omitted` is reported.
+- Kept the existing non-Windows symlink test under `#ifndef Q_OS_WIN`; Windows junction test is under the corresponding `#else`.
+- Corrected and re-read the C++ command-string escaping after the initial write.
+- Updated `docs/INSTANCE_DNA_QA_REVIEW.md` to record the test and explicitly retain runtime `needs_review`.
+
+### Commits
+- Windows junction test and quoting correction: `fcd4f303a580d1c063567df08274b35637a252c4`.
+- QA report follow-up: `e3a0d4288d38c03c6c131badda9b7f07826f24fc`.
+- This checkpoint update is a subsequent commit; verify its resulting SHA from GitHub after write.
+
+### Files changed in this continuation
+- `tests/InstanceDNA_test.cpp`
+- `docs/INSTANCE_DNA_QA_REVIEW.md`
+- `docs/PROJECT_CHECKPOINT.md`
+
+### Verification
+- Re-read the modified test from GitHub after the final test commit.
+- Confirmed `QProcess` is included only on Windows and the junction test is guarded by `Q_OS_WIN`.
+- Confirmed the source-level command is `mklink /J "%1" "%2"`.
+- CMake configure/build: not run.
+- Qt tests: not run.
+- Windows junction test: authored, not executed.
+- Prism task-runner integration: not tested; existing task test still calls `start()` directly.
+- Actions runs: none; no passing CI claim.
+- Independent dynamic QA: `needs_review`.
+
+### Active task
+- `QQSYS-001` — Instance DNA safety and runtime verification.
+- Status: `needs_review`.
+- P1 category-to-directory enforcement is addressed in source and has a regression test.
+- Windows junction regression source coverage is now authored.
+- Remaining acceptance criteria: real Windows build and Qt test run; runtime confirmation of junction/reparse-point test; integration through Prism's actual task runner; fresh independent review of the final tested commit.
+
+### Next action
+1. Obtain a real Windows Actions run from the GitHub UI or another authorized Windows runner.
+2. Run CMake configure/build and the focused `InstanceDNA` Qt test (then the complete Qt test suite).
+3. Confirm the new junction test passes on Windows.
+4. Identify and test Prism's actual task submission API before wiring this service into UI.
+5. Update this checkpoint and QA report with actual logs/results. Keep PR #2 Draft and unmerged.
