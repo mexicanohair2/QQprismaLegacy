@@ -364,3 +364,58 @@ The Qt test source contains fixtures for provider-scoped and file-only identity,
 - The inherited Prism CurseForge credential finding in section 9 remains an independent release blocker; this implementation does not change credentials or provider behavior.
 
 No merge, production change, `develop` change, shared-file edit or provider request was performed.
+
+
+## 13. Archive reader second-pass findings — develop source audit
+
+**Baseline:** `develop` at `ca9f06ffbd768a261913b4b8791a84550c901584`.  
+**Scope:** source inspection only; no malformed archive was executed and no runtime exploitability is claimed.
+
+### Finding A — archive header/read errors can be reported as successful parsing
+
+**Status:** confirmed control-flow defect; P1 correctness/reliability concern.
+
+In `launcher/archive/ArchiveReader.cpp`, `ArchiveReader::parse(const std::function<Result<bool>(File*)>&)` loops while `readNextHeader() == ARCHIVE_OK`, then closes the archive and returns success. The loop does not retain or inspect the terminal libarchive status. Consequently, normal end-of-archive and a non-EOF header/read error both leave the loop through the same path. The callback's intentional `shouldStop` path also exits the loop, so it must be distinguished explicitly from a parser failure in any fix.
+
+Impact path:
+- `ArchiveReader::collectFiles()` uses this parser and can accept a partial file list after a read/header error.
+- `ExtractZipTask::extractZip()` uses the same parser for extraction and treats a successful `Result` as completed extraction.
+- A truncated/corrupt archive may therefore be reported as parsed/extracted successfully after only a prefix of its entries was processed. Import can continue with an incomplete staging tree.
+
+**Required fix proposal (not implemented):**
+- Capture each `archive_read_next_header()` status explicitly.
+- Treat `ARCHIVE_EOF` as normal completion.
+- Preserve callback-requested early stop as a distinct successful exit.
+- Propagate other terminal statuses with a safe archive error.
+- Add fixtures for valid EOF, callback early-stop, truncated header stream and corrupted data stream; assert that only EOF/intentional stop succeeds.
+
+Evidence: `launcher/archive/ArchiveReader.cpp`, `ArchiveReader::parse` (the `while (readNextHeader() == ARCHIVE_OK)` loop and unconditional success return).
+
+### Finding B — extraction rollback does not explicitly track the currently failing entry
+
+**Status:** cleanup gap requiring runtime confirmation; not classified as a proven data-loss vulnerability.
+
+In `launcher/archive/ExtractZipTask.cpp`, a target path is appended to the `extracted` cleanup list only after `f->writeFile(...)` succeeds. If the disk writer creates/truncates a destination and then fails while copying its data, the current path is not in the cleanup list. The caller removes only previously completed paths with `FS::removeFiles(extracted)`. Whether libarchive itself removes every partially written current file on each failure mode was not established by this source inspection.
+
+**Required test/fix proposal (not implemented):**
+- Use a failing writer/fixture that errors after destination creation and after partial data.
+- Verify that both the current partial entry and previously written entries are removed.
+- Keep cleanup scoped to the staging root and avoid deleting pre-existing user files.
+
+Evidence: `launcher/archive/ExtractZipTask.cpp` (write call followed by `extracted.append`; error path removes only `extracted`).
+
+### Remaining archive-policy verification gaps
+
+The second pass reconfirmed that `ArchiveWriter::createDiskWriter()` enables libarchive's `ARCHIVE_EXTRACT_SECURE_NODOTDOT` and `ARCHIVE_EXTRACT_SECURE_SYMLINKS`, and `ArchiveReader::File::writeFile()` performs an additional symlink/hardlink root check. These are meaningful protections and must be preserved.
+
+The inspected reader/extractor still has no explicit per-archive counters or limits for entry count, cumulative expanded bytes, per-entry expanded bytes, nesting depth or path length. `collectFiles()` stores the complete filename list, and `File::readAll()` accumulates an entry in memory without a size cap. Duplicate normalized-path rejection is not established. A complete Windows reparse-point/canonical-path policy and TOCTOU-resistant exclusive creation are also not established by these files.
+
+These are unverified controls / test requirements, not proof that each condition is exploitable. The shared `ArchivePolicy` and `PathPolicy` remain Architect-owned; Content must not add competing helpers or modify shared archive files under this implementation window.
+
+### Verification boundary
+
+- Re-read the current `develop` versions of `ArchiveReader.cpp`, `ExtractZipTask.cpp`, `ArchiveWriter.cpp`, `ExportToZipTask.cpp`, `InstanceImportTask.cpp` and relevant `FileSystem.cpp` helpers.
+- Confirmed source-level parser status handling and extraction cleanup ordering.
+- Confirmed existing libarchive secure extraction flags; no claim that path traversal protections are absent.
+- No archive fuzzing, crafted archive execution, unit test, build, CTest or Windows runtime test was run.
+- No source code was changed. The parser/rollback findings are handed to Architect because shared archive implementation and ArchivePolicy are Architect-owned.
