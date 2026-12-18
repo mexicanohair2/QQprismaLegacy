@@ -1249,6 +1249,10 @@ target_link_libraries(Launcher_logic
     $<$<STREQUAL:${CMAKE_SYSTEM_NAME},Windows>:WindowsApp>
 )
 
+if(WIN32)
+    target_link_libraries(Launcher_logic PRIVATE Crypt32)
+endif()
+
 # MinGW has three main methods of getting WinRT headers:
 # - Finding and using a pre-installed Windows SDK
 # - MSYS2
