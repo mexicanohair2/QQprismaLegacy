@@ -320,3 +320,47 @@ The first planner should be a deterministic, read-only graph builder over alread
 - The CurseForge credential finding in section 9 remains a release blocker. The Prism-specific inherited default must not ship in QQPrisma. A QQ-owned approved credential/distribution decision or explicit disabled-provider build behavior is required; no key was copied or changed.
 - No DependencyPlanner source code has been created. No CMake/test registration has been changed. No provider request, build, CTest or Windows runtime test has been executed.
 - Independent QA status remains `needs_review`.
+
+
+## 12. DependencyPlanner implementation checkpoint
+
+**Implementation branch:** `feature/content-lifecycle-foundation`  
+**Contract authority:** PR #4, section 8, Master API confirmation  
+**Implementation scope:** exactly the five approved new Content-owned files.
+
+### Implemented files
+
+- `launcher/modplatform/DependencyPlan.h`
+- `launcher/modplatform/DependencyPlan.cpp`
+- `launcher/modplatform/DependencyPlanner.h`
+- `launcher/modplatform/DependencyPlanner.cpp`
+- `tests/DependencyPlanner_test.cpp`
+
+### Implemented behavior
+
+- Uses the existing global `Result<T>` and the existing `ModPlatform::IndexedVersion`, `Dependency`, `ResourceProvider` and `ModLoaderType` types.
+- Creates provider-scoped, unambiguous node IDs from a JSON-array identity encoded as Base64URL. Artifact identity requires a file ID or provider version ID; project-only records are rejected.
+- Validates node identity against provider metadata, root/source/target references, provider boundary, exact declared project/version target, duplicate edges and positive limits.
+- Builds only the roots' REQUIRED dependency closure for installation. OPTIONAL edges remain in the returned graph but do not enter the install order.
+- Preserves INCOMPATIBLE, EMBEDDED, TOOL, INCLUDE and UNKNOWN declarations. A selected/installed incompatible target blocks; unclassified types produce a blocking diagnostic.
+- Distinguishes compatible, incompatible and unknown Minecraft/loader metadata. Unknown metadata is not certified as compatible.
+- Detects REQUIRED cycles, unresolved required edges and node/edge/depth budget exhaustion.
+- Uses deterministic Kahn topological ordering (dependency before dependent), excludes already-installed nodes, and sorts returned nodes, edges and diagnostics.
+- The planner is pure: it performs no provider requests, task creation, filesystem access or content mutation.
+
+### Test coverage added
+
+The Qt test source contains fixtures for provider-scoped and file-only identity, invalid identity, required ordering, shared transitive dependencies, optional preservation, unresolved required dependencies, cycles, incompatible and unknown compatibility, incompatible declarations, unclassified types, installed dependencies, node/edge/depth budgets, duplicate edges, deterministic ordering and invalid limits.
+
+### Verification boundary
+
+- Five approved paths were confirmed absent before creation on the Content branch.
+- All five files were created on the isolated Content branch; no existing source/header, CMake file, shared type or Runtime file was edited.
+- The source and test files were fetched back from GitHub after writes for content inspection.
+- **Not tested:** no local compiler/Qt environment is available in this session; the test file is not registered in `tests/CMakeLists.txt` because registration is Architect-owned; no build, CTest, Windows CI or provider integration run has been observed.
+- Independent QA status: `needs_review`.
+- Architect must review the five files and add source/test registration in the coordinated shared CMake change before the test executable can run.
+- Runtime acknowledgement of PR #4's shared contract remains outstanding.
+- The inherited Prism CurseForge credential finding in section 9 remains an independent release blocker; this implementation does not change credentials or provider behavior.
+
+No merge, production change, `develop` change, shared-file edit or provider request was performed.
