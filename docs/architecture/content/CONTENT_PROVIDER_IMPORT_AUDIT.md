@@ -463,3 +463,32 @@ Two tests were added to `tests/DependencyPlanner_test.cpp`:
 - `optionalUnknownCompatibilityBlocksPreflight`: an OPTIONAL candidate with missing Minecraft-version metadata produces a blocking `UnknownCompatibility` diagnostic; the optional edge remains represented and the candidate is not installed.
 
 The test source now contains 28 Qt test slots. These additions are source-level only. The project C++/Qt test executable, CTest, Windows build/runtime and CI have not been run. Architect still owns CMake/test registration. PR #5 remains Draft and requires independent review.
+
+## 16. Additional provider response-body logging findings
+
+**Baseline:** `develop` at `ca9f06ffbd768a261913b4b8791a84550c901584`.  
+**Scope:** static source inspection only. No provider request, real credential capture, build or log-capture test was performed.
+
+The shared contract's diagnostics rule in PR #4 section 8.4.5 / planner safety requirements states that raw provider response bodies must not appear in diagnostics. A wider provider pass found additional direct response logging:
+
+| File | Source location | Observed behavior | Assessment |
+|---|---:|---|---|
+| `launcher/modplatform/ftb/FTBPackInstallTask.cpp` | 124–125 | On FTB manifest parse failure, logs the complete response `QByteArray`. | Confirmed raw provider-response logging. The payload schema may include file/download metadata; whether it contains reusable credentials was not tested. |
+| `launcher/modplatform/flame/FlamePackExportTask.cpp` | 185–186, 285–286 | Logs complete CurseForge response bodies when fingerprint or project response parsing fails. | Confirmed raw provider-response logging. |
+| `launcher/modplatform/flame/FlamePackExportTask.cpp` | 225, 319 | Logs parsed response documents after local parsing errors. | Potential metadata disclosure; the exact serialized fields depend on the response schema. Avoid dumping full documents. |
+
+**Reviewed and not classified as raw secret disclosure:**
+- `launcher/modplatform/flame/FlameAPI.cpp` logs request JSON bodies containing addon/file ID arrays on failed requests. The inspected bodies contain identifiers only; no credential field was observed. This still creates noisy diagnostics and should not be expanded to include request headers or secrets.
+- `launcher/modplatform/technic/SingleZipPackInstallTask.cpp` places the source URL in task status text. This is user-visible status, not a confirmed application log sink in the inspected code; query/fragment exposure should be evaluated separately, not conflated with the logging findings.
+- FTB's parsed download URL is passed into a download object but the inspected FTB install path did not directly log that URL.
+
+**Recommended remediation:**
+1. Replace raw response/document dumps with a stable error category, provider name, request/operation identifier and safe correlation ID.
+2. Keep parser diagnostics limited to schema path/type and safe error text; do not include raw JSON values or full response bytes.
+3. Add log-capture tests with synthetic response fields containing token-like strings and signed URL query/fragment values; assert those values are absent.
+4. Audit other provider parse-failure branches and error callbacks for response-body dumps.
+5. Keep any shared redaction/logging helper under Architect ownership; do not add a competing Content-wide logging subsystem.
+
+**Ownership gate:** these findings touch existing provider source files, outside the five-file DependencyPlanner implementation window explicitly approved in PR #4. Content has not modified those files. Request Architect/Master to approve an exact provider-file remediation scope (or assign the changes to another owner) before editing them.
+
+**Verification boundary:** source files were fetched from `develop` and the listed statements were confirmed. No live provider responses, signed URLs or real credentials were observed. No tests, build, CTest or Windows runtime verification was run. QA remains `needs_review`.
