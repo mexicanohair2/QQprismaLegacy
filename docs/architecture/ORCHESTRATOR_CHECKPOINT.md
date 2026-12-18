@@ -503,3 +503,57 @@ Content can begin the five-file DependencyPlanner implementation now. Runtime st
 - Master independently inspected the implementation commit and `Task::emitFailed()` in `develop`, confirming that the child task enters Failed before emitting `failed`; the former parent failure callback therefore prevented the later fallback callback from passing the parent's running-state guard. The new handler cleans the partial runtime, logs a fixed warning and tries the next compatible major while the parent remains running.
 - Master submitted a non-approval COMMENT review on PR #10 (review ID `6415254757`). No obvious static blocker was found in the focused diff. Focused regression tests are still required for next-major fallback, partial-download cleanup, abort/cancellation and exhaustion of compatible majors. No build, CTest, Java metadata integration or Windows runtime test was run.
 - Treat PR #10 as `needs_review`; keep Draft and do not merge until the focused tests, Windows build/CTest and independent review are complete.
+
+
+## 19. Live restore and execution — 2026-12-18 (20:44–20:47 local)
+
+### Repository and PR restore
+
+- Project identity remains QQPrisma: mexicanohair2/QQprisma; base branch develop remains ca9f06ffbd768a261913b4b8791a84550c901584.
+- Open Draft PRs #1–#10 were fetched again; none is merged. PR #11 does not appear in the fetched inventory.
+- PR #4 Master contract branch remains 21 commits ahead / 0 behind, with exactly three documentation files.
+- PR #5 Content branch has materially advanced: 26 commits ahead / 0 behind, exactly seven paths (two docs + the five approved DependencyPlanner implementation/test files). Latest compare head: 88c5d79934e7f0be60d1a9b87bd5ba22f653648b.
+- All five approved DependencyPlanner files are now present on Content's isolated branch. The current PR #5 body describes the implementation and verification limits accurately.
+- PR #10 Java runtime fallback remains Draft, 3 commits ahead / 0 behind. No CI status checks are present for its implementation commit.
+
+### DependencyPlanner independent QA — PR #5
+
+- Master fetched and inspected all five implementation/test files and compared them with the shared contract and the actual ModIndex.h types on develop.
+- Confirmed a blocking logic defect in launcher/modplatform/DependencyPlanner.cpp: compatibility diagnostics are generated for every input.nodes entry, although install selection is restricted to roots plus the REQUIRED dependency closure. Consequently, an unselected OPTIONAL or unrelated candidate with incompatible/unknown Minecraft or loader metadata can block the whole plan even though it is excluded from installOrder.
+- A focused review comment was posted to PR #5 (comment ID 7848626623). It requests compatibility enforcement only for selected nodes (or non-blocking advisory diagnostics for unselected candidates) and regression tests for optional incompatible/unknown metadata vs selected REQUIRED metadata.
+- Additional coverage requests were recorded for EMBEDDED/TOOL/INCLUDE/UNKNOWN preservation and declaration-target mismatch cases.
+- Architect-owned CMake/test registration is still absent on develop; no build or CTest was run. The 19 test slots are source code only, not executed tests.
+- PR #5 remains Draft and needs_review; no merge or implementation acceptance is claimed.
+
+### ArchiveReader shared-infrastructure correction — PR #12
+
+- Content's archive audit finding was independently confirmed against develop: ArchiveReader::parse(Result<bool> callback) previously returned success after any terminal readNextHeader() status, conflating ARCHIVE_EOF, callback early stop and parser errors.
+- A separate Master-owned branch was created: master/archive-reader-header-status-20261218.
+- Changed launcher/archive/ArchiveReader.cpp: retain terminal header status; accept only ARCHIVE_EOF as normal completion; preserve callback-requested early stop as success; propagate all other terminal statuses as an error.
+- Added tests/ArchiveReader_test.cpp with source fixtures for clean EOF, callback early stop, truncated next header and truncated entry data; registered it in tests/CMakeLists.txt.
+- Draft PR #12 created: https://github.com/mexicanohair2/QQprisma/pull/12; head 05c9dfc2ec51ad84acc30463a26e71c30413e7f9; compare 4 commits ahead / 0 behind; exactly three files.
+- Source and test files plus CMake registration were fetched back from GitHub. No compiler, Qt build, CTest, archive fuzzing or Windows run was available. TAR fixture behavior is therefore unverified until executed.
+- PR #12 remains Draft / needs_review; no merge requested. Existing secure extraction flags and path checks were not modified.
+- The separate possible partial-current-entry cleanup gap remains unconfirmed and is not included in PR #12.
+
+### Updated queue
+
+| Task ID | Title | Priority | Status | Next action |
+|---|---|---:|---|---|
+| QQP-SEC-001 | DPAPI protected token persistence + safe legacy migration | P0 | blocked | Runtime must acknowledge contract v0.2 and list exact owned auth/account files. |
+| QQP-SEC-002 | OAuth log redaction | P0 | needs_review | Obtain Windows MSVC build/CTest and focused regression evidence. |
+| QQP-SEC-003 | Java checker environment-log redaction | P1 | needs_review | Obtain Windows build/CTest. |
+| QQP-CONT-001 | DependencyPlanner | P0 | needs_review | Content fixes optional/unselected compatibility blocking and adds regression tests; Architect then coordinates CMake registration. |
+| QQP-CONT-002 | Replace inherited Prism-only CurseForge credential path | P0 | blocked | Owner decision: QQ-owned credential/distribution model or fail-closed provider-disabled build. |
+| QQP-QA-001 | Instance DNA path and bounded-read fixes | P1 | needs_review | Author fixes cross-platform paths and bounded reads; add concurrent-growth and task-abort tests. |
+| QQP-ARCHIVE-001 | ArchiveReader terminal status propagation | P1 | needs_review | Run PR #12 Qt/CTest fixtures on Windows and Linux; independently review fixture behavior. |
+| QQP-CI-001 | Windows MSVC + MinGW build and CTest | P0 | blocked | No workflow runs/status checks or local Windows runner available. |
+| QQP-ARCH-001 | C++20 brief vs C++23 source baseline | P1 | blocked | Owner decision remains required. |
+| QQP-DOC-001 | Shared contract acknowledgement | P1 | in_progress | Content acknowledgement is present; Runtime acknowledgement still outstanding. |
+| QQP-PROD-001 | Hybrid product-reference requirements | P2 | queued | Product/version/source and owner decisions remain unspecified. |
+
+### Session safety and limits
+
+- No changes were made to develop, main, Bedrock PR #1, credentials, production data or another repository.
+- Changes are isolated to the Master architecture documentation branch and the new Master archive-fix branch.
+- No PR was merged or marked ready. No test/build pass is claimed.
