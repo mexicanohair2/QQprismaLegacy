@@ -567,3 +567,64 @@ Content can begin the five-file DependencyPlanner implementation now. Runtime st
 - Truncated entry data: first header parsed; data skip returned ARCHIVE_FATAL with "Truncated input file".
 - This is a focused fixture-format sanity check against libarchive itself. It is not a build or execution of the project's C++/Qt test executable, and does not replace CTest or Windows CI.
 - PR #12 description was updated to distinguish this verified fixture behavior from the still-unrun Qt test suite.
+
+
+## 21. Live restore and additional ArchiveReader correction — 2026-12-18 (latest session)
+
+### Repository and open PR inventory
+
+- Project: QQPrisma; repository: `mexicanohair2/QQprisma`; base branch: `develop`.
+- `develop` HEAD remains `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Live open PR inventory now includes PRs #1–#12. All fetched PRs remain open Draft; no merge was performed.
+- PR #4 remains the Master architecture/checkpoint branch, 23 commits ahead / 0 behind before this checkpoint update.
+- PR #5 Content branch advanced to `a2f13c1507f8935b9d27e71c905889455644b5dc`, 29 commits ahead / 0 behind, exactly seven changed paths (two docs + five approved DependencyPlanner files).
+- PR #11 now exists as a Runtime documentation-only audit of Java compatibility aggregation. It identifies concatenation of Java major lists from active component patches as an unresolved semantic question, not a confirmed launch defect. No build, CTest, live metadata integration or Minecraft launch test is claimed.
+- PR #12 ArchiveReader branch has been extended; latest commit after this checkpoint entry is recorded in its live PR. It remains Draft.
+
+### DependencyPlanner — current independent QA
+
+- Re-fetched all five approved Content implementation/test files at PR #5 head `a2f13c1507f8935b9d27e71c905889455644b5dc`.
+- The previously reported blocking compatibility defect remains present in `launcher/modplatform/DependencyPlanner.cpp`: the compatibility loop still iterates over every `input.nodes` entry rather than the selected roots + REQUIRED dependency closure.
+- The current optional-dependency test only uses compatible metadata and therefore does not catch the defect. No regression test exists for an incompatible or unknown-metadata OPTIONAL/unselected candidate.
+- Required-root incompatibility and unknown metadata tests exist; they verify that selected root candidates block.
+- No corrective source change has been observed. The earlier focused review comment remains applicable; PR #5 stays Draft / needs_review. Architect-owned CMake registration is still not present on `develop`; no build or CTest was run.
+
+### ArchiveReader — expanded correction on PR #12
+
+- A second unchecked terminal-header path was found in `ArchiveReader::goToFile()`: the previous loop treated every non-`ARCHIVE_OK` status as normal search exhaustion and returned `File not found`, hiding malformed/truncated archive errors.
+- Extended the Master-owned PR #12 branch to retain `headerStatus`, return `File not found` only for `ARCHIVE_EOF`, and propagate other statuses as a failed `Result` with the libarchive error.
+- Added two Qt source regression tests:
+  - clean archive EOF when the requested file is absent still returns `File not found`;
+  - truncated next header during a missing-file lookup returns an archive-header error, not `File not found`.
+- Latest changed files remain exactly three: `launcher/archive/ArchiveReader.cpp`, `tests/ArchiveReader_test.cpp`, `tests/CMakeLists.txt`.
+- Latest source/test blobs were fetched back from GitHub and inspected. Branch compare is 6 commits ahead / 0 behind at commit `2e5360174fae459858ef7105ae0160ad2a009956`.
+- The libarchive 3.7.4 C API fixture sanity check from section 20 still applies to the fixture byte layouts. The two new `goToFile()` test assertions have not been executed in the project Qt test executable.
+- No Qt build, CTest, Windows runtime or CI run is available. PR #12 remains Draft / needs_review; do not merge without user approval.
+
+### CI and verification limits
+
+- Latest inspected PR #4, #5, #10, #11 and #12 commit status arrays were empty; workflow-run lookups returned no runs for inspected heads.
+- This is absence of CI evidence, not a passing CI result.
+- Local environment still has libarchive 3.7.4 but no discoverable Qt6Core package and no Windows runner. No application build or CTest is claimed.
+
+### Queue refresh
+
+| Task ID | Title | Priority | Status | Next action |
+|---|---|---:|---|---|
+| QQP-SEC-001 | DPAPI protected token persistence + safe legacy migration | P0 | blocked | Runtime acknowledgement of contract v0.2 and exact account/auth file ownership still required. |
+| QQP-SEC-002 | OAuth log redaction | P0 | needs_review | Obtain Windows MSVC build/CTest and focused regression evidence. |
+| QQP-SEC-003 | Java checker environment-log redaction | P1 | needs_review | Obtain Windows build/CTest. |
+| QQP-CONT-001 | DependencyPlanner | P0 | needs_review | Content fixes selected-closure compatibility blocking and adds OPTIONAL incompatible/unknown regression tests; Architect then handles CMake registration. |
+| QQP-CONT-002 | Replace inherited Prism-only CurseForge credential path | P0 | blocked | Owner decision: QQ-owned credential/distribution model or fail-closed provider-disabled build. |
+| QQP-QA-001 | Instance DNA path and bounded-read fixes | P1 | needs_review | Fix platform-independent path validation and enforce byte budget during reads; add concurrent-growth and task-abort tests. |
+| QQP-ARCHIVE-001 | ArchiveReader terminal status propagation | P1 | needs_review | Run all six Qt ArchiveReader tests via CTest on Windows and Linux; inspect any failures. |
+| QQP-CI-001 | Windows MSVC + MinGW build and CTest | P0 | blocked | No workflow runs/status checks or local Windows runner available. |
+| QQP-ARCH-001 | C++20 brief vs C++23 source baseline | P1 | blocked | Owner decision remains required; current source uses C++23 `std::expected`. |
+| QQP-DOC-001 | Shared contract acknowledgement | P1 | in_progress | Content acknowledgement is present; Runtime acknowledgement remains outstanding. |
+| QQP-PROD-001 | Hybrid product-reference requirements | P2 | queued | Product/version/source and owner decisions remain unspecified. |
+
+### Safety
+
+- No changes to `develop`, `main`, Bedrock PR #1, credentials, production data or another repository.
+- No PR merged, closed or marked ready.
+- PR #12 changes are isolated to the Master-owned branch; PR #5 Content files were inspected only.
