@@ -1000,3 +1000,76 @@ Publish the exact shared transaction and SecretStore API/file ownership after ma
 - No application source, CMake, `develop`, `main`, Bedrock PR #1, production or other repository was modified.
 - No PR was merged, closed or marked ready.
 - Next Architect action: complete the independent PR #14 review and coordinate the shared CMake/test-registration integration boundary. Keep account migration blocked until Runtime declares exact paths and no-plaintext-fallback behavior is implemented and tested.
+
+---
+
+## 31. Live restore and execution checkpoint — 2026-12-18
+
+This section supersedes earlier queue entries where they conflict with the current state below. It does not claim that any PR has been merged.
+
+### Identity and repository state
+- Project: QQPrisma — Windows-first Minecraft Java Edition.
+- Repository: mexicanohair2/QQprisma.
+- Base branch: develop.
+- Live develop HEAD re-read from GitHub: ca9f06ffbd768a261913b4b8791a84550c901584.
+- Open PR count re-read: 14 (#1–#14); all are Draft and unmerged.
+- GitHub Actions workflow .github/workflows/build.yml exists and has pull_request and workflow_dispatch triggers. The Actions runs endpoint currently returns zero runs. No workflow-dispatch action is exposed by the connected GitHub toolset in this session.
+- No local Qt/Windows build environment or command execution is available through this session.
+
+### Shared protocol and contract
+- PR #13 protocol was read from its actual branch. GitHub is the shared source of truth; Astra and ChatGPT work independently; no overlapping file edits without coordination.
+- Functional Contract v0.2 was read from PR #4. Master Architect owns SecretStore API, error model, security policy and shared CMake/test integration. Runtime owns account persistence and migration.
+- The contract explicitly selects DPAPI CurrentUser and prohibits plaintext fallback.
+
+### Current P0: protected Microsoft token persistence
+- Re-read AccountData.cpp, AccountData.h, AccountList.cpp, and MinecraftAccount.h from develop.
+- Confirmed tokenToJSONV3() writes token, refresh_token and extra values into JSON; AccountList::saveList() persists the account array via QSaveFile. Atomic replacement is not encryption.
+- Status: BLOCKED for release; existing accounts.json persistence remains plaintext on develop.
+
+### PR #14 — SecretStore adapter
+- PR: https://github.com/mexicanohair2/QQprisma/pull/14
+- Branch: security/windows-dpapi-secret-store-20261218.
+- Current branch HEAD: ec09e094c46710f75c6746083d8a63183f5341de.
+- Current compare against develop: 14 commits ahead / 0 behind; PR open, Draft, unmerged; GitHub reports mergeable against develop.
+- Added shared SecretStore interface and Windows DPAPI CurrentUser adapter.
+- Registered source/header in launcher/CMakeLists.txt.
+- Registered SecretStore_test.cpp in tests/CMakeLists.txt.
+- Added conditional Crypt32 linkage to Launcher_logic on Windows.
+- Added tests for malformed UUID references, payload size limit, unsupported platform behavior, Windows DPAPI round-trip, missing/corrupt/unsupported-version records, ciphertext tampering, and deletion.
+- Static source re-read confirms CRYPTPROTECT_UI_FORBIDDEN, no CRYPTPROTECT_LOCAL_MACHINE, UUID-derived paths, versioned bounded envelope, QSaveFile and disabled direct-write fallback.
+- Static CMake registration re-read completed. No configure/build/CTest/DPAPI execution/cross-user test has run. Status: IMPLEMENTED, UNVERIFIED.
+- Runtime handoff with exact account integration file ownership and migration acceptance criteria posted to PR #6. Runtime must implement in a separate branch; Architect must not edit Runtime-owned account files.
+- Architect static review posted to PR #14. Remaining QA: actual MSVC/MinGW builds and tests, cross-user behavior, and error mapping for DPAPI tamper failures.
+
+### Security PR static re-verification
+- PR #8: re-fetched all eight changed auth source files from current Runtime branch. No raw response-body log statements, provider-controlled OAuth error-description log forwarding, or QNetworkReply::errorString() logging found in those paths; explicit PKCE S256 remains. COMMENT review posted. No log-capture tests, OAuth callback/state tests, build or runtime execution.
+- PR #9: re-fetched JavaChecker.cpp; both process/host environment dump statements are absent. COMMENT review posted. No build or runtime execution.
+- Both remain Draft / needs_review, not independently approved.
+
+### Shared CMake coordination
+- PR #14 CMake insertions were placed at distinct anchors from PR #1 (Bedrock), PR #2 (Instance DNA), and PR #12 (ArchiveReader).
+- Coordination comments were posted on #1, #2 and #12 asking those workers to keep their existing CMake hunks unchanged.
+- GitHub currently reports PR #1, #2, #12 and #14 individually mergeable against develop; this is not a combined-branch merge or build test.
+
+### Current queue
+| Task | Priority | Owner | Status | Next action |
+|---|---:|---|---|---|
+| QQP-SEC-001 SecretStore adapter | P0 | Architect | implemented, unverified | Obtain Windows MSVC/MinGW build and run registered tests. |
+| QQP-SEC-001A Account persistence migration | P0 | Runtime | blocked / handoff sent | Runtime declares exact paths and implements AccountData/MinecraftAccount/AccountList integration, idempotent migration, read-back and no-plaintext tests. |
+| QQP-SEC-002 OAuth redaction | P0 | Runtime | needs_review | Add log-capture and PKCE/callback/state regression tests; obtain Windows CI. |
+| QQP-SEC-003 Java checker environment redaction | P1 | Runtime | needs_review | Windows build/CTest and focused regression test. |
+| QQP-QA-001 Instance DNA | P1 | Systems | needs_review | Recheck latest source and close outstanding platform/task-runner validation. |
+| QQP-ARCHIVE-001 ArchiveReader | P1 | Architect/QA | needs_review | Verify source and execute registered tests on Windows/Linux. |
+| QQP-RUNTIME-001 Java fallback | P1 | Runtime + Architect | needs_review | Preserve old runtime during staged replacement; verify failure/cancel recovery. |
+| QQP-CONT-001 Content & Lifecycle | P1 | Content | needs_review | Continue source review; keep provider API credentials and distribution constraints fail-closed. |
+| QQP-CI-001 Windows CI evidence | P0 | Architect/CI | blocked | Workflow exists but zero runs observed; connected GitHub tools expose no workflow dispatch. |
+| QQP-ARCH-001 C++ standard | P1 | Architect | blocked | Baseline is C++23; do not silently downgrade to C++20. |
+
+### Session verification boundaries
+- Verified: repository identity, develop SHA, open PR metadata, branch refs, protocol/contract text, current PR #14 diff and CMake registration, source-level OAuth/Java redaction patterns.
+- Not run: CMake configure, C++ compile, unit tests, CTest, Windows runtime, Minecraft launch, live OAuth, DPAPI tests.
+- No PR merged; no release or deployment; no develop/main mutation.
+- No persistent scheduler/worker system exists. PR #13 is a collaboration protocol, not a background orchestrator.
+
+### Next execution step
+Continue Runtime/Architect coordination for account migration, then obtain actual Windows CI evidence for PR #14. Do not mark the P0 token-persistence task complete until the JSON read-back proves that no token or token-extra values remain and protected-store read-back succeeds.
