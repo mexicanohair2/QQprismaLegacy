@@ -108,6 +108,33 @@ private slots:
         });
         QVERIFY(!result);
     }
+
+    void missingFileAtCleanEofReportsNotFound()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto path = directory.filePath("valid-missing.tar");
+        QVERIFY(writeFixture(path, validTar()));
+        MMCZip::ArchiveReader reader(path);
+        const auto result = reader.readFile("missing.txt");
+        QVERIFY(!result);
+        QCOMPARE(result.error(), QStringLiteral("File not found"));
+    }
+
+    void missingFileAfterTruncatedHeaderReportsArchiveError()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto path = directory.filePath("truncated-search.tar");
+        auto bytes = validTar();
+        bytes.chop(1024);
+        bytes += QByteArray(100, 'X');
+        QVERIFY(writeFixture(path, bytes));
+        MMCZip::ArchiveReader reader(path);
+        const auto result = reader.readFile("missing.txt");
+        QVERIFY(!result);
+        QVERIFY(result.error().contains(QStringLiteral("Failed to read archive header")));
+    }
 };
 QTEST_GUILESS_MAIN(ArchiveReaderTest)
 #include "ArchiveReader_test.moc"
