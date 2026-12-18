@@ -87,6 +87,35 @@ private slots:
         QCOMPARE(first->toJson(), second->toJson());
     }
 
+    void canonicalSerializationSortsCallerProvidedRecords()
+    {
+        using namespace QQSystems;
+        InstanceDNAManifest first;
+        first.instanceUuid = QStringLiteral("uuid");
+        first.components = {
+            { QStringLiteral("z-loader"), QStringLiteral("2"), true, false },
+            { QStringLiteral("a-loader"), QStringLiteral("1"), true, false },
+        };
+        first.artifacts = {
+            { InstanceDNAArtifactCategory::Mods, QStringLiteral("mods/z.jar"), 1, QString(64, 'b') },
+            { InstanceDNAArtifactCategory::Mods, QStringLiteral("mods/a.jar"), 1, QString(64, 'a') },
+        };
+
+        InstanceDNAManifest second = first;
+        std::reverse(second.components.begin(), second.components.end());
+        std::reverse(second.artifacts.begin(), second.artifacts.end());
+
+        QCOMPARE(first.toJson(), second.toJson());
+        QCOMPARE(
+            first.toJson().value(QStringLiteral("components")).toArray().first().toObject()
+                .value(QStringLiteral("uid")).toString(),
+            QStringLiteral("a-loader"));
+        QCOMPARE(
+            first.toJson().value(QStringLiteral("artifacts")).toArray().first().toObject()
+                .value(QStringLiteral("path")).toString(),
+            QStringLiteral("mods/a.jar"));
+    }
+
     void captureTimestampDoesNotChangeFingerprint()
     {
         QTemporaryDir root;
