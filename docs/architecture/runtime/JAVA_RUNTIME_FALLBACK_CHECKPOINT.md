@@ -148,3 +148,17 @@ This risk means PR #10's current cleanup behavior is only safe for a newly creat
 - Microsoft account persistence remains blocked until the SecretStore storage path, opaque payload format, and migration/rollback contract are confirmed. No plaintext fallback is permitted.
 - No Runtime source changes were made in this restore batch. This checkpoint is documentation-only and does not change `develop`, `main`, production, or Architect-owned files.
 - Next action: continue Runtime static QA and wait for explicit Architect contract answers before account migration or staged Java replacement implementation.
+
+
+## Account persistence trace and final batch checkpoint — 2026-12-18 22:30 UTC+03
+
+- Runtime traced the existing account serialization path on develop: AccountData::saveState() writes persistent token records msa, utoken, xrp-mc, and ygg; each may contain token, refresh_token, and extra, while iat / exp are metadata. MinecraftAccount::saveToJson() delegates to this state serializer. AccountList::saveList() writes the full account array to accounts.json through QSaveFile, but token values remain plaintext. Loading flows through AccountList::loadList(), loadV3(), and AccountData::resumeStateFromV3().
+- Runtime posted this source trace and migration requirements to Architect PR #14: https://github.com/mexicanohair2/QQprisma/pull/14#issuecomment-7851196198. The extra maps still require a sensitivity classification; all persistent token records must be considered together. No account source changes were made.
+- Latest Runtime branch heads after static re-check documentation commits:
+  - PR #8: 10009b201d11a7aec18bb26bb3ef121f82c8c695, 26 ahead / 0 behind.
+  - PR #9: 959c071c5fdd9408703d41b107bb369dfb96b87f, 4 ahead / 0 behind.
+  - PR #10: 4c7a274ebae61f303e8c4f4af07ced79dc1de6b9, 23 ahead / 0 behind.
+  - PR #11: 0a8ca916b475075bf9d6949a7b36a850c91e9821, 2 ahead / 0 behind.
+- Exact-head pull_request Actions lookup for all four Runtime branches returned zero workflow runs.
+- MinecraftTarget parser was re-inspected. It intentionally mirrors Minecraft's permissive address parsing (source comment explicitly states this); no behavior change was made without a product-level validation contract.
+- No Runtime C++ source changed in this batch. The only changes were checkpoint documentation and GitHub coordination comments. Build/CTest/Windows runtime verification remains unavailable.
