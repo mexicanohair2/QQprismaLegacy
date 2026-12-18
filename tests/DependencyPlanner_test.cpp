@@ -90,8 +90,8 @@ private slots:
 
     void requiredDependencyIsOrderedBeforeRoot()
     {
-        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, "root", "root-file", "root-v");
-        const auto dependency = makeNode(ModPlatform::ResourceProvider::MODRINTH, "dependency", "dep-file", "dep-v");
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto dependency = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("dependency"), QStringLiteral("dep-file"), QStringLiteral("dep-v"));
         auto input = inputFor(root);
         input.nodes.append(dependency);
         input.edges.append(edge(root, &dependency));
@@ -104,8 +104,8 @@ private slots:
 
     void optionalDependencyIsPreservedButNotSelected()
     {
-        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, "root", "root-file", "root-v");
-        const auto optional = makeNode(ModPlatform::ResourceProvider::MODRINTH, "optional", "optional-file", "optional-v");
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto optional = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("optional"), QStringLiteral("optional-file"), QStringLiteral("optional-v"));
         auto input = inputFor(root);
         input.nodes.append(optional);
         input.edges.append(edge(root, &optional, ModPlatform::DependencyType::OPTIONAL));
@@ -119,7 +119,7 @@ private slots:
 
     void unresolvedRequiredDependencyBlocksPlan()
     {
-        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, "root", "root-file", "root-v");
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
         auto input = inputFor(root);
         input.edges.append(edge(root, nullptr));
 
@@ -131,8 +131,8 @@ private slots:
 
     void requiredCycleBlocksPlan()
     {
-        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, "root", "root-file", "root-v");
-        const auto dependency = makeNode(ModPlatform::ResourceProvider::MODRINTH, "dependency", "dep-file", "dep-v");
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto dependency = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("dependency"), QStringLiteral("dep-file"), QStringLiteral("dep-v"));
         auto input = inputFor(root);
         input.nodes.append(dependency);
         input.edges.append(edge(root, &dependency));
@@ -147,7 +147,7 @@ private slots:
 
     void incompatibleArtifactBlocksPlan()
     {
-        auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, "root", "root-file", "root-v");
+        auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
         root.version.mcVersion = { QStringLiteral("1.19.4") };
         root.id = DependencyPlanner::makeNodeId(root.provider, root.version).value();
         auto input = inputFor(root);
@@ -160,7 +160,7 @@ private slots:
 
     void unknownCompatibilityBlocksPlan()
     {
-        auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, "root", "root-file", "root-v");
+        auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
         root.version.mcVersion.clear();
         root.id = DependencyPlanner::makeNodeId(root.provider, root.version).value();
         auto input = inputFor(root);
@@ -173,8 +173,8 @@ private slots:
 
     void incompatibleDeclarationConflictsWithSelectedTarget()
     {
-        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, "root", "root-file", "root-v");
-        const auto dependency = makeNode(ModPlatform::ResourceProvider::MODRINTH, "dependency", "dep-file", "dep-v");
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto dependency = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("dependency"), QStringLiteral("dep-file"), QStringLiteral("dep-v"));
         auto input = inputFor(root);
         input.nodes.append(dependency);
         input.edges.append(edge(root, &dependency));
@@ -188,7 +188,7 @@ private slots:
 
     void unclassifiedDependencyIsPreservedAndBlocks()
     {
-        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, "root", "root-file", "root-v");
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
         auto input = inputFor(root);
         input.edges.append(edge(root, nullptr, ModPlatform::DependencyType::TOOL));
 
@@ -200,8 +200,8 @@ private slots:
 
     void installedDependencySatisfiesEdgeAndIsNotInstalledAgain()
     {
-        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, "root", "root-file", "root-v");
-        const auto installed = makeNode(ModPlatform::ResourceProvider::MODRINTH, "installed", "installed-file", "installed-v", true);
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto installed = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("installed"), QStringLiteral("installed-file"), QStringLiteral("installed-v"), true);
         auto input = inputFor(root);
         input.nodes.append(installed);
         input.edges.append(edge(root, &installed));
@@ -212,30 +212,64 @@ private slots:
         QCOMPARE(result->installOrder, QStringList({ root.id }));
     }
 
-    void nodeAndDepthBudgetsAreEnforced()
+    void nodeBudgetIsEnforced()
     {
-        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, "root", "root-file", "root-v");
-        const auto child = makeNode(ModPlatform::ResourceProvider::MODRINTH, "child", "child-file", "child-v");
-        const auto leaf = makeNode(ModPlatform::ResourceProvider::MODRINTH, "leaf", "leaf-file", "leaf-v");
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto child = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("child"), QStringLiteral("child-file"), QStringLiteral("child-v"));
+        const auto leaf = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("leaf"), QStringLiteral("leaf-file"), QStringLiteral("leaf-v"));
         auto input = inputFor(root);
         input.nodes.append(child);
         input.nodes.append(leaf);
         input.edges.append(edge(root, &child));
         input.edges.append(edge(child, &leaf));
         input.limits.maxNodes = 2;
-        input.limits.maxDepth = 1;
 
         const auto result = DependencyPlanner::build(input);
         QVERIFY(result);
         QVERIFY(!result->isExecutable());
         QVERIFY(hasDiagnostic(*result, DependencyPlanDiagnosticCode::NodeBudgetExceeded));
+    }
+
+    void depthBudgetIsEnforced()
+    {
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto child = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("child"), QStringLiteral("child-file"), QStringLiteral("child-v"));
+        const auto leaf = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("leaf"), QStringLiteral("leaf-file"), QStringLiteral("leaf-v"));
+        auto input = inputFor(root);
+        input.nodes.append(child);
+        input.nodes.append(leaf);
+        input.edges.append(edge(root, &child));
+        input.edges.append(edge(child, &leaf));
+        input.limits.maxDepth = 1;
+
+        const auto result = DependencyPlanner::build(input);
+        QVERIFY(result);
+        QVERIFY(!result->isExecutable());
         QVERIFY(hasDiagnostic(*result, DependencyPlanDiagnosticCode::DepthBudgetExceeded));
+    }
+
+    void edgeBudgetIsEnforced()
+    {
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto one = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("one"), QStringLiteral("one-file"), QStringLiteral("one-v"));
+        const auto two = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("two"), QStringLiteral("two-file"), QStringLiteral("two-v"));
+        auto input = inputFor(root);
+        input.nodes.append(one);
+        input.nodes.append(two);
+        input.edges.append(edge(root, &one));
+        input.edges.append(edge(root, &two));
+        input.limits.maxEdges = 1;
+
+        const auto result = DependencyPlanner::build(input);
+        QVERIFY(result);
+        QVERIFY(!result->isExecutable());
+        QVERIFY(hasDiagnostic(*result, DependencyPlanDiagnosticCode::EdgeBudgetExceeded));
     }
 
     void duplicateEdgesAreRejectedAsStructuralErrors()
     {
-        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, "root", "root-file", "root-v");
-        const auto dependency = makeNode(ModPlatform::ResourceProvider::MODRINTH, "dependency", "dep-file", "dep-v");
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto dependency = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("dependency"), QStringLiteral("dep-file"), QStringLiteral("dep-v"));
         auto input = inputFor(root);
         input.nodes.append(dependency);
         input.edges.append(edge(root, &dependency));
@@ -246,9 +280,9 @@ private slots:
 
     void reorderedInputsProduceSameOrder()
     {
-        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, "root", "root-file", "root-v");
-        const auto left = makeNode(ModPlatform::ResourceProvider::MODRINTH, "left", "left-file", "left-v");
-        const auto right = makeNode(ModPlatform::ResourceProvider::MODRINTH, "right", "right-file", "right-v");
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const auto left = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("left"), QStringLiteral("left-file"), QStringLiteral("left-v"));
+        const auto right = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("right"), QStringLiteral("right-file"), QStringLiteral("right-v"));
         auto first = inputFor(root);
         first.nodes.append(left);
         first.nodes.append(right);
@@ -276,7 +310,7 @@ private slots:
 
     void invalidLimitsAreRejected()
     {
-        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, "root", "root-file", "root-v");
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
         auto input = inputFor(root);
         input.limits.maxDepth = 0;
         QVERIFY(!DependencyPlanner::build(input));
