@@ -507,3 +507,164 @@ Source evidence:
 - Qt implementation shows callback-state comparison and PKCE challenge/verifier generation: https://github.com/qt/qtnetworkauth/blob/dev/src/oauth/qoauth2authorizationcodeflow.cpp
 
 **Verification boundary:** Source-level library behavior confirmed; no live Microsoft OAuth transaction or redirect integration test was run.
+
+
+## 8. Master implementation addendum — DependencyPlanner C++ boundary (2026-12-18)
+
+This addendum converts the Content acknowledgement's proposed first implementation window into a concrete, source-compatible contract. It does not claim that these files or APIs already exist.
+
+### 8.1 Source facts verified on develop
+
+The following existing types are the compatibility baseline:
+
+- launcher/Result.h: Result<T, E = QString> is an alias for std::expected<T, E> and the header includes <expected>.
+- Root CMakeLists.txt: CMAKE_CXX_STANDARD is explicitly 23 and CMAKE_CXX_STANDARD_REQUIRED is true.
+- launcher/modplatform/ModIndex.h:
+  - ModPlatform::ResourceProvider currently has MODRINTH and FLAME.
+  - ModPlatform::Dependency contains QVariant addonId, DependencyType type, and QString version.
+  - ModPlatform::IndexedVersion contains provider IDs, version identity, Minecraft versions, loader set, hash metadata and dependency declarations.
+  - Dependency types currently include REQUIRED, OPTIONAL, INCOMPATIBLE, EMBEDDED, TOOL, INCLUDE and UNKNOWN.
+- launcher/modplatform/ResourceAPI.h: DependencySearchArgs and getDependencyVersion() already provide the provider lookup boundary. The planner must not add another network client.
+- launcher/minecraft/mod/tasks/GetModDependenciesTask.* remains the current UI-oriented asynchronous dependency fetcher. It is not replaced by this pure planner.
+- tests/CMakeLists.txt uses TEST_SOURCES, create_test_sourcelist, and the *_test.cpp naming convention. The Content acknowledgement's initial tst_DependencyPlanner.cpp name is therefore corrected below.
+
+This confirms that the checked source tree currently requires C++23. The product passport's C++20 statement remains a separate project-owner decision; do not downgrade the root standard as part of this task.
+
+### 8.2 Approved first implementation file ownership
+
+Content owns these five new files only:
+
+- launcher/modplatform/DependencyPlan.h
+- launcher/modplatform/DependencyPlan.cpp
+- launcher/modplatform/DependencyPlanner.h
+- launcher/modplatform/DependencyPlanner.cpp
+- tests/DependencyPlanner_test.cpp
+
+The test filename follows the existing repository convention. The proposed tests/tst_DependencyPlanner.cpp is not approved.
+
+The Architect retains sole ownership of:
+
+- launcher/CMakeLists.txt source registration;
+- tests/CMakeLists.txt test registration;
+- any shared header, Result/Error abstraction, common PathPolicy/ArchivePolicy, OperationPlan/OperationJournal or global task/event contract.
+
+Content must not modify existing files or shared CMake/test registration in the first implementation window. If implementation reveals a required change outside the five owned new files, stop and request a coordinated ownership update rather than editing it.
+
+### 8.3 Concrete public data model
+
+Use the existing global Result<T> alias and existing ModPlatform value types. Place the new types in namespace QQPrisma::Content.
+
+~~~cpp
+namespace QQPrisma::Content {
+
+struct DependencyPlanLimits {
+    qsizetype maxNodes;
+    qsizetype maxEdges;
+    qsizetype maxDepth;
+};
+
+struct DependencyPlanNode {
+    QString id; // deterministic provider-scoped key; never a filesystem path
+    ModPlatform::ResourceProvider provider;
+    ModPlatform::IndexedVersion version;
+    bool installed = false;
+};
+
+struct DependencyPlanEdge {
+    QString sourceNodeId;
+    ModPlatform::Dependency declaration;
+    std::optional<QString> targetNodeId; // absent when provider resolution is unresolved
+};
+
+enum class DependencyPlanDiagnosticCode {
+    MissingRequired,
+    IncompatibleArtifact,
+    UnknownCompatibility,
+    ConflictingIncompatibleDependency,
+    DependencyCycle,
+    NodeBudgetExceeded,
+    EdgeBudgetExceeded,
+    DepthBudgetExceeded,
+    UnclassifiedDependencyType
+};
+
+struct DependencyPlanDiagnostic {
+    DependencyPlanDiagnosticCode code;
+    bool blocking = true;
+    QString sourceNodeId;
+    QString targetNodeId;
+    QString message; // safe user-facing message; no URLs, credentials or raw provider payloads
+};
+
+struct DependencyPlanInput {
+    QStringList rootNodeIds;
+    QList<DependencyPlanNode> nodes;
+    QList<DependencyPlanEdge> edges;
+    QString minecraftVersion;
+    QSet<ModLoaderType> loaders;
+    DependencyPlanLimits limits;
+};
+
+struct DependencyPlan {
+    QList<DependencyPlanNode> nodes;
+    QList<DependencyPlanEdge> edges;
+    QStringList installOrder; // deterministic; excludes already-installed nodes
+    QList<DependencyPlanDiagnostic> diagnostics;
+
+    [[nodiscard]] bool isExecutable() const;
+};
+
+class DependencyPlanner final {
+public:
+    [[nodiscard]] static Result<QString> makeNodeId(
+        ModPlatform::ResourceProvider provider,
+        const ModPlatform::IndexedVersion& version);
+
+    [[nodiscard]] static Result<DependencyPlan> build(
+        const DependencyPlanInput& input);
+};
+
+} // namespace QQPrisma::Content
+~~~
+
+### 8.4 Required semantics
+
+1. makeNodeId() must produce a stable, unambiguous provider-scoped identity from provider + project ID + file ID + provider version ID. It must not concatenate untrusted IDs with an ambiguous delimiter. Reject a version with no usable provider identity.
+2. build() is pure: no network requests, filesystem access, downloads, writes, deletes, Qt task creation or UI calls.
+3. Structural input errors (empty/duplicate node identity, missing root/source reference, invalid non-positive budgets, duplicate edge identity or malformed provider identity) return std::unexpected(QString) through the existing Result<T> alias.
+4. A structurally valid but incomplete graph returns a DependencyPlan with diagnostics. isExecutable() is false if any blocking diagnostic exists. Never silently omit a required edge and still call the plan executable.
+5. Every node is checked against the target Minecraft version and loader set:
+   - explicit mismatch => blocking IncompatibleArtifact;
+   - missing/empty compatibility metadata => blocking UnknownCompatibility until the caller obtains user confirmation or better metadata;
+   - known compatible metadata => eligible.
+6. REQUIRED edges must resolve to an exact target node. A missing target, incompatible target or required cycle is blocking.
+7. OPTIONAL edges are preserved as suggestions and are never silently auto-installed by the planner.
+8. INCOMPATIBLE edges are preserved as constraints. If their target is selected or already installed, emit a blocking conflict.
+9. EMBEDDED, TOOL, INCLUDE and UNKNOWN declarations remain in the returned graph and produce an explicit UnclassifiedDependencyType diagnostic. Never silently reinterpret them as REQUIRED or discard them.
+10. For acyclic REQUIRED edges, compute a stable topological install order. A dependency target must appear before the source node that requires it. Use a deterministic node-ID tie-breaker. Already-installed nodes satisfy edges but are excluded from installOrder.
+11. Enforce maxNodes, maxEdges and maxDepth before returning an executable plan. Exceeding any budget yields a blocking diagnostic and a non-executable plan; never truncate silently.
+12. Preserve provider provenance, exact selected version/file IDs, hash algorithm/value and original dependency declarations in the returned plan.
+13. Diagnostics must be stable and safe. Never include API keys, authorization headers, signed URLs or raw provider response bodies.
+
+### 8.5 Required unit-test matrix
+
+Add fixture-driven Qt tests in tests/DependencyPlanner_test.cpp for:
+
+- provider-scoped identity, file-only identity and invalid empty identity;
+- duplicate node IDs, missing roots, invalid source/target references and invalid limits;
+- one required dependency, transitive chain, shared transitive dependency and duplicate declarations;
+- unresolved required dependency and provider-specific exact version/file resolution;
+- optional dependency preservation without auto-install;
+- incompatible dependency conflict when selected/installed;
+- EMBEDDED, TOOL, INCLUDE and UNKNOWN preservation;
+- compatible, incompatible and unknown Minecraft version/loader metadata;
+- direct cycle, transitive cycle, self-loop and deterministic topological ordering;
+- node, edge and depth budget boundaries;
+- already-installed dependency satisfaction and exclusion from installOrder;
+- deterministic output under reordered input nodes/edges.
+
+The planner tests must not use live Modrinth/CurseForge calls or real credentials.
+
+### 8.6 Approval and handoff
+
+Master approves this five-new-file implementation boundary and the C++ data contract above. Content may begin implementation on its isolated feature branch after confirming the five paths are absent at its current branch head. Architect will review the new files and separately perform launcher/test CMake registration. Runtime acknowledgement of the shared contract remains outstanding. This approval does not authorize merge, production changes, provider credential changes or edits outside the five Content-owned files.
