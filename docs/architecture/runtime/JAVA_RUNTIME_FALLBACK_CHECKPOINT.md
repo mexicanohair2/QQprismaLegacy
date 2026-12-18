@@ -9,7 +9,6 @@
 **Implementation branch head:** d4c2d65b6ae3e9723edd2c214ee3bbc9f495c8d3
 **Latest source change:** bd7f8517389f2adcdbd1dcfdd92bd1ed13816ec2
 **Status:** needs_review
-**Status:** needs_review
 
 ## Problem
 
@@ -42,9 +41,9 @@ The redundant second failure connection was removed. Existing successful-install
 - Confirmed the redundant direct failure connection in the runtime-download block is absent.
 - Confirmed `tryNextMajorJava()` retains its running-state guard and increments the compatible-major index.
 - Inspected `launcher/tasks/Task.cpp`: `Task::emitFailed()` sets `State::Failed` before emitting `failed`, confirming why the former handler order prevented fallback.
-- Latest GitHub compare against `develop`: 5 commits ahead, 0 behind; exactly two changed paths (`AutoInstallJava.cpp` and this checkpoint).
+- Historical GitHub compare before the latest follow-up: 5 commits ahead, 0 behind; the current compare is recorded below.
 - Current `develop` is confirmed at `ca9f06ffbd768a261913b4b8791a84550c901584`.
-- GitHub Actions lookup for the latest branch head `7a07df5678710558ef540fdc474ab86b57ac99c7` returned zero workflow runs.
+- At that earlier checkpoint, GitHub Actions lookup for `7a07df5678710558ef540fdc474ab86b57ac99c7` returned zero workflow runs.
 - No CMake configure, compilation, CTest, Java metadata integration test or Windows runtime test was run.
 
 ## Regression-test investigation (2026-12-18)
