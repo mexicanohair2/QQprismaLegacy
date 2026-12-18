@@ -254,8 +254,17 @@ QJsonObject InstanceDNAManifest::toJson() const
     auto object = canonicalPayload(*this);
     object.insert(QStringLiteral("capturedAtUtc"), capturedAtUtc.toUTC().toString(Qt::ISODateWithMs));
 
+    auto sortedWarnings = warnings;
+    std::sort(sortedWarnings.begin(), sortedWarnings.end(), [](const auto& left, const auto& right) {
+        if (left.code != right.code)
+            return left.code < right.code;
+        if (left.category != right.category)
+            return left.category < right.category;
+        return left.relativePath < right.relativePath;
+    });
+
     QJsonArray warningsArray;
-    for (const auto& warning : warnings)
+    for (const auto& warning : sortedWarnings)
         warningsArray.append(warningToJson(warning));
     object.insert(QStringLiteral("warnings"), warningsArray);
     object.insert(QStringLiteral("fingerprint"), fingerprint);
