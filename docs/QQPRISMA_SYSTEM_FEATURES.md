@@ -17,7 +17,7 @@ New services should live under a dedicated `launcher/qqsystems/` namespace (or a
 - Baseline HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`
 - Bedrock branch: `feature/qqprisma-native-bedrock`
 - Bedrock PR: #1, open Draft, based on the exact baseline HEAD.
-- Bedrock branch comparison: 16 commits ahead, 0 behind; six changed files.
+- Bedrock branch comparison: 17 commits ahead, 0 behind; six changed files.
 - Bedrock PR touches shared build integration files `launcher/CMakeLists.txt` and `tests/CMakeLists.txt`. Do not independently edit these until coordination/rebase is performed.
 
 ## Existing Prism Core mechanisms verified
