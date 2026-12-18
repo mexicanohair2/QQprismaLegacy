@@ -7,6 +7,8 @@
 #include <QFileInfo>
 #include <QSaveFile>
 
+#include <utility>
+
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <dpapi.h>
@@ -220,10 +222,6 @@ SecretStoreResult<> WindowsDPAPISecretStore::write(const QString& secretReferenc
     if (file.write(envelope) != envelope.size()) {
         file.cancelWriting();
         return std::unexpected(fileError(file.error(), QStringLiteral("writing")));
-    }
-    if (!file.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadUser | QFile::WriteUser)) {
-        file.cancelWriting();
-        return std::unexpected(fileError(file.error(), QStringLiteral("setting permissions on")));
     }
     if (!file.commit()) {
         return std::unexpected(fileError(file.error(), QStringLiteral("committing")));
