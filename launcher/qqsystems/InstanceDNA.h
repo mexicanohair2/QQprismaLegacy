@@ -150,8 +150,9 @@ Result<InstanceDNAComparison> compareInstanceDNAManifests(
     const InstanceDNAManifest& after);
 
 /**
- * Runs manifest creation on Prism's task worker and supports cooperative cancellation.
- * The result is available after the task emits finished/succeeded.
+ * Task adapter with cooperative cancellation.
+ * Submit it through Prism's task runner for background execution; calling start()
+ * directly executes on the calling thread. The result is available after finished/succeeded.
  */
 class InstanceDNATask final : public Task {
     Q_OBJECT
