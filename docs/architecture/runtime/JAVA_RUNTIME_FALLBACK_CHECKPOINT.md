@@ -113,8 +113,8 @@ This risk means PR #10's current cleanup behavior is only safe for a newly creat
 ## Autonomous restore and coordination — 2026-12-18 21:50 UTC+03
 
 - Revalidated repository identity: `mexicanohair2/QQprisma`; default/work branch `develop` remains `ca9f06ffbd768a261913b4b8791a84550c901584`.
-- PR #10 live head before this checkpoint update: `undefined`; open, Draft, unmerged; GitHub reports mergeable true. Compare to develop: 20 ahead / 0 behind; exactly two paths remain in scope (this checkpoint and `launcher/minecraft/launch/AutoInstallJava.cpp`).
-- Exact-head GitHub Actions lookup for `undefined` returned zero pull_request workflow runs. No build, CTest, Java integration or Windows runtime evidence is available.
+- PR #10 source head before this checkpoint update: `0510c57a756e38dce0756ffb02b766cff9886415`; open, Draft, unmerged; GitHub reports mergeable true. Compare to develop: 20 ahead / 0 behind; exactly two paths remain in scope (this checkpoint and `launcher/minecraft/launch/AutoInstallJava.cpp`).
+- Exact-head GitHub Actions lookup for `0510c57a756e38dce0756ffb02b766cff9886415` returned zero pull_request workflow runs. No build, CTest, Java integration or Windows runtime evidence is available.
 - Current source re-fetch confirms the unresolved P1 issue remains: manifest/archive tasks still receive the existing `finalPath`, and the failure callback still deletes that path. No code change was made to disguise this risk.
 - Runtime Engineer reviewed contract v0.2 on Architect PR #4 and posted acknowledgement/coordination request: https://github.com/mexicanohair2/QQprisma/pull/4#issuecomment-7850216353. Requested an approved staged-replacement/OperationPlan/Journal API, deterministic AutoInstallJava test seam and single-owner test registration, plus SecretStore integration ownership/API details.
 - **Next action:** wait for Architect's explicit API/ownership response before implementing staged Java replacement or touching shared tests/CMake. Continue only independent Runtime-owned work in the meantime.
