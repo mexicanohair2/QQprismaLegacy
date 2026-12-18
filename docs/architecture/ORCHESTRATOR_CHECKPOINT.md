@@ -839,3 +839,49 @@ Content can begin the five-file DependencyPlanner implementation now. Runtime st
 ### Scope
 - No changes to develop, main, Bedrock PR #1, production or any repository other than the Master-owned QQPrisma checkpoint branch.
 - No PR merged, closed or marked ready.
+## 28. Live restore and PR head drift — 2026-12-18
+
+### Repository and PR inventory
+- Reconfirmed the installed repository search result for QQPrisma with default branch develop. Branch search confirms develop and the Master branch architecture/functional-matrix-contract-20261218.
+- Re-fetched open PR inventory #1–#12. All twelve remain open Draft; none is merged. PR #1 Bedrock remains explicitly outside Master scope.
+- develop base SHA remains ca9f06ffbd768a261913b4b8791a84550c901584 across all inspected PR metadata.
+- Current Master PR #4 HEAD remains d28ed6fec94a4415176f3396c697d1547a485482 (31 commits ahead / 0 behind was last compared after section 27).
+
+### Current PR head changes since checkpoint section 27
+| PR | Branch | Current HEAD | Ahead/behind metadata |
+|---|---|---|---|
+| #2 | feature/qqprisma-system-features | ce2057d768b9e8bd04cea4f1df14f2248efcd9e5 | 70 commits; base develop |
+| #4 | architecture/functional-matrix-contract-20261218 | d28ed6fec94a4415176f3396c697d1547a485482 | 31 commits; base develop |
+| #5 | feature/content-lifecycle-foundation | 9fc4c6b4b8a200a4726177bd6054d993886a7305 | 37 commits; base develop |
+| #6 | runtime/runtime-baseline-audit-20261218 | 900d400086fcfaecb4f74ed961f9a3868c1c59b3 | 6 commits; base develop |
+| #8 | runtime/oauth-log-redaction-20261218 | c0bf3597c86ada01b8c6c672c6d0205ba8bbb625 | 24 commits; base develop |
+| #9 | runtime/java-checker-env-log-redaction-20261218 | 1cfb20e62fc3335002d13f1dc1a76871b4a7be9a | 2 commits; base develop |
+| #10 | runtime/java-runtime-fallback-20261218 | 0510c57a756e38dce0756ffb02b766cff9886415 | 20 commits; base develop |
+| #11 | runtime/loader-java-compatibility-audit-20261218 | 0a8ca916b475075bf9d6949a7b36a850c91e9821 | 2 commits; base develop |
+| #12 | master/archive-reader-header-status-20261218 | 2e5360174fae459858ef7105ae0160ad2a009956 | 6 commits; base develop |
+
+### PR #5 current review refresh
+- PR #5 advanced from the previously checkpointed head faaaf6efae391283f57bd4a5a3cc51e0caa05ecf to 9fc4c6b4b8a200a4726177bd6054d993886a7305 (37 commits, 7 changed files).
+- Re-fetched current DependencyPlanner_test.cpp; blob remains dace76a1871ef71736af8eb89b8669b891bd9ff8. It still contains 28 Qt test slots and explicit compatible, incompatible and unknown-metadata OPTIONAL candidate cases.
+- PR #5 body now accurately records 28 test slots and the ownership split: Architect retains shared CMake/test registration. The test source remains outside the shared CMake registration in this PR.
+- Re-fetched current DependencyPlanner.cpp; blob remains afea2e7961331bde3e03cc7487e8b1b80429622f. Static conclusions from section 26 remain unchanged.
+- PR #5 remains Draft / needs_review. No build, CTest, provider integration, Windows CI or dynamic execution is claimed.
+
+### PR #2 and PR #12 source recheck
+- PR #2 HEAD and InstanceDNA.cpp blob remain unchanged from section 27: ce2057d768b9e8bd04cea4f1df14f2248efcd9e5 and 7fc33c239140d88b4223466cc70a7c35489f47a0. The path validation and in-loop bounded-read findings remain open; current review comment 7849990496 is the handoff. No PR #2 source edits by Master.
+- PR #12 ArchiveReader.cpp blob remains f2d188f36bc3f50341bb0b8903d4fb554b575942 and test blob remains 22fd50c677dc8975aaa9a6a17e867ed0257ce56b. Static review still sees explicit distinction between ARCHIVE_EOF, callback stop and terminal header error, plus six Qt test slots. No Qt build/CTest run.
+
+### Runtime branches and acknowledgements
+- PR #8 advanced to HEAD c0bf3597c86ada01b8c6c672c6d0205ba8bbb625 (24 commits). Its current PR body still describes raw OAuth response/error diagnostic redaction, but explicitly lists PKCE and callback/state tests as outstanding; no test/build evidence is claimed.
+- PR #10 advanced to HEAD 0510c57a756e38dce0756ffb02b766cff9886415 (20 commits). Current PR body still describes partial runtime cleanup and trying the next compatible Java major; no focused tests/build evidence is claimed.
+- Re-fetched PR #6 discussion. The latest visible comments remain Master architecture approval and requests for Runtime to acknowledge contract v0.2 and list exact account/authentication-owned files. No acknowledgement/ownership list was present in the returned comments. DPAPI SecretStore remains blocked.
+
+### Test registration and execution
+- Re-fetched develop tests/CMakeLists.txt (blob 6bd5fc43bdc8304e118e04c6472abb71ec431c13); it contains no DependencyPlanner, InstanceDNA or ArchiveReader test registration. This is expected because their source branches have not been integrated into develop.
+- Architect retains shared CMake/test registration ownership. Do not register test sources against develop before their implementation files are present; coordinate registration on the integration branch after source integration, avoiding a broken develop build or conflicting CMake edits.
+- No new Qt build, CTest, Windows run or CI status was obtained in this refresh. Existing environment limitation remains: Qt6Core is unavailable locally and no local project checkout/Windows runner exists.
+
+### Scope and next action
+- No source implementation changed. Only this Master-owned checkpoint is refreshed.
+- No changes to develop, main, Bedrock PR #1, production or other repositories. No PR merged, closed or marked ready.
+- Next actionable Master step: wait for explicit Runtime ownership acknowledgement on PR #6; meanwhile maintain independent review of new branch heads and prepare one coordinated shared test-registration change when implementation branches are ready for integration.
