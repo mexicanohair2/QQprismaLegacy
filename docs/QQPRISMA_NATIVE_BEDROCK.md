@@ -405,3 +405,46 @@ Additional official API references:
 2. Obtain a real CI run for PR #1 using GitHub's Actions UI (workflow_dispatch is already configured) or the next normal PR-triggered run; inspect Windows build and CTest results.
 3. After the AUMID and package-family identity are confirmed, implement the native adapter with strict package-family/PRAID matching and documented activation.
 4. Keep PR #1 Draft. Do not merge or modify `develop` without explicit approval.
+
+
+## Session restoration — 2026-12-18 (latest verified)
+
+This entry supersedes the earlier restoration entries. Values below were read from GitHub immediately before this documentation update.
+
+### Repository state
+- Project: QQPrisma native Bedrock integration in Prism Launcher.
+- Repository: `mexicanohair2/QQPrisma`.
+- Working branch: `feature/qqprisma-native-bedrock`.
+- Base branch: `develop`.
+- Branch HEAD before this checkpoint update: `fa85a7cb343f55d10a2557e260713f167cb7b4a4`.
+- `develop` HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Compare: 15 commits ahead, 0 behind; six changed paths relative to `develop`.
+- PR #1: open, Draft, unmerged; head matches the working branch and base is `develop`.
+- `develop` remains unchanged.
+
+### CI and workflow status
+- For HEAD `fa85a7c...`, GitHub returned zero Actions workflow runs for `push` and `pull_request`.
+- Commit status: `pending`, zero status entries.
+- Check runs: zero. Check suites: zero.
+- The repository contains `.github/workflows/build.yml` with `pull_request` and `workflow_dispatch` triggers.
+- The connected GitHub integration does not expose a workflow-dispatch action. Its generic GitHub fetch is GET-only. The workflow metadata endpoint returned HTTP 404 through the connector, so workflow enabled/disabled state could not be confirmed through this integration.
+- CI is therefore unexecuted, not passed or failed.
+
+### Source/test review
+- Re-read `tests/CMakeLists.txt`, `launcher/CMakeLists.txt`, the service header, and the focused test source from the current branch.
+- The focused test is added to the existing `TEST_SOURCES` list; the existing CMake test-source-list mechanism renames each Qt-generated test entry point to its filename-derived function symbol.
+- The service header is listed in `CORE_SOURCES`; tests link the existing `Launcher_logic` target, consistent with the existing test target structure.
+- This is a static source review only. No compiler, CMake configure, linker, or Qt test execution was available in this session.
+- The test currently validates pass-through of the abstract contract using a fake implementation. It does not validate Windows discovery or activation.
+- No Windows adapter or edition-selection UI exists.
+
+### Active task
+- Task: validate the actual current-user Minecraft for Windows AUMID/package identity, then implement the native adapter.
+- Status: `blocked` pending real Windows diagnostic output.
+- Dependency: run `tools/bedrock/Inspect-MinecraftForWindows.ps1` on a Windows machine with Minecraft for Windows installed. Send only the Minecraft-filtered output.
+- CI validation is a parallel blocker; trigger the existing Build workflow from GitHub Actions UI or obtain the next PR-triggered run, then inspect Windows build and CTest jobs.
+- Independent QA: `needs_review`.
+- No coordinator/task queue/always-on worker infrastructure exists in this project. None was added.
+
+### Safety boundary
+Do not guess or hardcode the Minecraft AUMID/package family. Do not launch arbitrary executables, alter Store/Xbox registration, download packages, bypass licensing/authentication, or touch game/user data. Keep PR #1 Draft and do not merge without explicit approval.
