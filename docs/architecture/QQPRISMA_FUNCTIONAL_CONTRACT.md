@@ -446,3 +446,22 @@ References:
 - Microsoft `CredWriteW`: https://learn.microsoft.com/en-us/windows/win32/api/wincred/nf-wincred-credwritew
 
 **Decision state:** DPAPI CurrentUser per-account record is the preferred design candidate, not an implemented feature. Runtime/architect review and Windows test evidence are required before calling it approved.
+
+
+### OAuth authorization-code flow — additional source verification
+
+The current repository requires Qt 6.8 or newer and includes Qt NetworkAuth. In `MSAStep.cpp`, QQPrisma constructs `QOAuth2AuthorizationCodeFlow` but does not explicitly call `setPkceMethod()`.
+
+Qt's documented default for `QOAuth2AuthorizationCodeFlow` from Qt 6.8 is PKCE S256. Qt's implementation generates a random state when none is set, includes it in the authorization request, rejects missing/mismatched callback state, includes the S256 challenge in the authorization request, and sends the matching code verifier in the token request. Therefore the inherited authorization-code path has source-level PKCE/state protection through Qt's default behavior; this is not a custom QQPrisma implementation.
+
+**Hardening action:** Runtime Engineer should explicitly set `QOAuth2AuthorizationCodeFlow::PkceMethod::S256` in `MSAStep` (where supported by the declared Qt minimum), then add a focused test or a documented integration verification proving challenge-method and callback-state behavior. This makes the security requirement explicit rather than dependent on an implicit library default.
+
+The separate `MSADeviceCodeStep` is an OAuth device-code flow and does not use the authorization-code PKCE exchange; it requires its own review of device-code polling, error handling, HTTPS and secret persistence.
+
+Source evidence:
+- QQPrisma `CMakeLists.txt` requires Qt 6.8 and `NetworkAuth`.
+- QQPrisma `launcher/minecraft/auth/steps/MSAStep.cpp` uses `QOAuth2AuthorizationCodeFlow` without an explicit PKCE setter.
+- Qt 6.8+ documentation states S256 is the default: https://doc.qt.io/qt-6.8/qoauth2authorizationcodeflow.html
+- Qt implementation shows callback-state comparison and PKCE challenge/verifier generation: https://github.com/qt/qtnetworkauth/blob/dev/src/oauth/qoauth2authorizationcodeflow.cpp
+
+**Verification boundary:** Source-level library behavior confirmed; no live Microsoft OAuth transaction or redirect integration test was run.
