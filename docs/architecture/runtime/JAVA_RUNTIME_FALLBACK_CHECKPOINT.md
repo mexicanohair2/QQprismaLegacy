@@ -6,8 +6,7 @@
 **Base SHA:** ca9f06ffbd768a261913b4b8791a84550c901584
 **Feature branch:** runtime/java-runtime-fallback-20261218
 **Implementation commit:** 88dcefcd0122cc2c6af98e73f29dc29095dccdea
-**Checkpoint commit:** d9814a47cd1a344205c568a114dcbe933bee30fc
-**Final branch head (before this checkpoint refresh):** e40880ea345796de18767d900123f5f354ec4d0b
+**Current verified branch head:** d4c2d65b6ae3e9723edd2c214ee3bbc9f495c8d3
 **Status:** needs_review
 
 ## Problem
@@ -36,13 +35,30 @@ The redundant second failure connection was removed. Existing successful-install
 
 ## Verification
 
-- Fetched the modified source back from GitHub at the feature branch head.
+- Fetched the modified source back from GitHub at the current feature branch head.
 - Confirmed the failure handler performs cleanup, emits the fallback warning and calls `tryNextMajorJava()`.
 - Confirmed the redundant direct failure connection in the runtime-download block is absent.
 - Confirmed `tryNextMajorJava()` retains its running-state guard and increments the compatible-major index.
 - Inspected `launcher/tasks/Task.cpp`: `Task::emitFailed()` sets `State::Failed` before emitting `failed`, confirming why the former handler order prevented fallback.
-- GitHub compare against `develop` before the checkpoint refresh: two commits ahead, zero behind; exactly two changed paths (this checkpoint and `AutoInstallJava.cpp`).
+- GitHub compare against `develop`: 3 commits ahead, 0 behind; exactly two changed paths.
+- Current `develop` is confirmed at `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- GitHub Actions lookup for current PR head `d4c2d65b6ae3e9723edd2c214ee3bbc9f495c8d3` returned zero workflow runs.
 - No CMake configure, compilation, CTest, Java metadata integration test or Windows runtime test was run.
+
+## Regression-test investigation (2026-12-18)
+
+The current `tests/CMakeLists.txt` builds the registered Qt tests through the shared `LauncherTests` target. It currently registers `Task_test.cpp` and `JavaVersion_test.cpp`, but no AutoInstallJava regression test.
+
+The current AutoInstallJava implementation directly obtains application settings, Java metadata, the Minecraft instance/profile and concrete download tasks through global/application objects. Its header has no dependency-injection seam for substituting a deterministic metadata source or child download task. A reliable test for the fallback sequence therefore needs either a narrow test seam or a higher-level fixture capable of controlling those dependencies.
+
+The test source list and registration in `tests/CMakeLists.txt` are shared test-integration ownership, not Runtime-owned. No change was made to that file, and no unregistered test file was added. Runtime regression coverage is consequently **blocked pending Architect coordination** for an approved test seam and test registration.
+
+Required cases once the integration boundary is approved:
+1. A failed runtime download/install advances to the next compatible Java major without failing the parent task first.
+2. The incomplete runtime directory is removed before fallback.
+3. Cancellation cleans up without incorrectly starting the next Java version.
+4. Exhaustion of compatible versions ends through the documented default-Java fallback.
+5. The parent task never emits failure before a retry that is still available.
 
 ## Risks and limitations
 
@@ -50,7 +66,8 @@ The redundant second failure connection was removed. Existing successful-install
 - The final behavior when all compatible Java downloads fail remains the existing fallback to the default Java path with warnings; this PR does not redefine that policy.
 - This does not audit or change loader installer-specific Java requirements.
 - No shared API, CMake/test registration, `develop`, `main`, Bedrock or other project area was changed.
+- PR #10 has a COMMENTED review, not an independent approval. Keep it Draft and unmerged.
 
 ## Next action
 
-Independent review, add or extend focused Qt coverage for failed runtime download followed by the next compatible major, then run Windows MSVC build and CTest. Keep Draft and unmerged pending those checks.
+Coordinate with Architect on the smallest test seam and registration boundary for AutoInstallJava regression coverage. After approval, add focused tests and obtain Windows MSVC build/CTest evidence. Keep Draft and unmerged pending those checks and independent review.
