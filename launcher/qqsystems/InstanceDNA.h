@@ -138,8 +138,8 @@ InstanceDNARequest makeInstanceDNARequest(
     const InstanceDNAScanOptions& options = {});
 
 /**
- * Creates a read-only deterministic manifest from explicit, trusted artifact roots.
- * Every root and descendant is canonicalized and constrained to the instance root.
+ * Creates a read-only deterministic manifest from Prism's category-specific artifact directories.
+ * The service enforces category-to-directory mapping; callers cannot relabel config or other paths.
  */
 Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& request);
 
