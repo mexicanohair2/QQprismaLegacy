@@ -14,7 +14,7 @@ Scope: Architect-owned SecretStore primitive only
 - DPAPI calls use CRYPTPROTECT_UI_FORBIDDEN and do not request machine scope.
 - Unsupported platforms return an explicit Unavailable result.
 - Error messages are fixed safe messages; secret payloads and raw DPAPI error details are not logged or returned.
-- tests/SecretStore_test.cpp: platform-gated tests for UUID validation, size bounds, unsupported-platform behavior, DPAPI round-trip, missing/corrupt records, unsupported versions, and removal.
+- tests/SecretStore_test.cpp: platform-gated tests for UUID validation, size bounds, unsupported-platform behavior, DPAPI round-trip, missing/corrupt records, unsupported versions, ciphertext tampering, and removal.
 
 ## Explicitly not implemented
 
@@ -52,3 +52,6 @@ These are intentionally separate from the primitive. Runtime owns account persis
 - Insertions were placed at distinct anchors from current PR #1, #2 and #12 hunks: CORE_SOURCES after Handle.h, TEST_SOURCES after Task_test.cpp, and Windows system linkage adjacent to the existing WindowsApp link.
 - The PR branches still need a fresh conflict check after any subsequent updates; no merge was performed.
 - CMake source registration has been re-read from this branch. This is static verification only, not a configure/build or test result.
+
+
+- Windows tamper regression test added in commit 0d1ca229e54fd951262db16bf6b8a20801de2748; it flips a byte in the DPAPI ciphertext and asserts that read fails. Source has been fetched back; execution remains unverified.
