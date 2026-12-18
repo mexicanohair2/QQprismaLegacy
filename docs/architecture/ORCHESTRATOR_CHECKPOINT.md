@@ -345,3 +345,41 @@ PR #8: https://github.com/mexicanohair2/QQprisma/pull/8
 3. Content acknowledges contract v0.2 and resolves the QQ-owned CurseForge credential design.
 4. PR #2 author fixes path-prefix validation and read-budget enforcement; add abort and concurrent-mutation tests; Architect repeats independent review.
 5. Obtain real Windows MSVC/MinGW build and CTest results. Do not merge any Draft PR without explicit user approval.
+
+
+## 15. Workstream refresh — PR #8, #9 and Content acknowledgement (2026-12-18 17:24 UTC)
+
+### Live branch and PR deltas
+
+- Architecture branch current head before this checkpoint update: 4499ac87d1874e63724b821fe126f0af9ebd0b59; compare is 14 ahead / 0 behind, still exactly the three owned documentation paths.
+- Content branch head: 2d654b48905d7f83852804aef13186956cbe4011; compare 9 ahead / 0 behind, two documentation paths. The latest one-commit update adds dependency traversal design constraints and Content acknowledgement evidence.
+- Runtime OAuth redaction branch head: 8fb3c6973293cbf5c8a2b3076815158462cb43e0; compare 18 ahead / 0 behind, eight source files plus one checkpoint. Two commits after ffa3 changed only the Runtime checkpoint; the PR description and checkpoint now enumerate all nine paths and accurately record three COMMENTED reviews. A follow-up COMMENT review 6414965064 confirms the documentation refresh. Source changes remain statically reviewed; no build/test evidence.
+- New Runtime branch: runtime/java-checker-env-log-redaction-20261218, head 1cfb20e62fc3335002d13f1dc1a76871b4a7be9a; compare 2 ahead / 0 behind, two paths. Existing Draft PR #9 was discovered after the initial create-PR attempt returned 422 because it already existed.
+- PR #9 independent static review submitted as COMMENT review 6414973759. The patch removes explicit QProcess environment and host system environment dumps from JavaChecker::error(FailedToStart), preserving the existing process error diagnostic and Result errorLog assignment. No Java discovery/launch behavior changed in the diff. No compiler, CMake, unit test, CTest or Windows runtime test was executed.
+- PR #5 Content branch current head 2d654b48905d7f83852804aef13186956cbe4011; compare 9 ahead / 0 behind. A follow-up Master COMMENT review 6414979245 covers the new dependency-planner constraints and verified Content acknowledgement. The PR body still incorrectly says 6 commits ahead; the Content contract header still says pending Master review although Master review is now recorded. Runtime acknowledgement remains outstanding.
+- PR #4 now has verified Content acknowledgement comment 7847976385. It accepts the ownership boundaries and proposes five new DependencyPlanner files only, subject to Architect confirmation. This satisfies the Content acknowledgement gate; it does not authorize shared CMake/test registration or existing shared-header edits.
+- All open PRs #1–#9 remain Draft; none is merged. The new PR #9 is included in the live PR inventory. GitHub Actions still returns zero workflow runs.
+
+### Updated queue disposition
+
+| Task ID | Title | Priority | Owner | Status | Next action |
+|---|---|---:|---|---|---|
+| QQP-SEC-001 | DPAPI protected token persistence + safe legacy migration | P0 | Architect + Runtime | blocked / queued | Runtime acknowledgement of contract v0.2 and exact account/auth file ownership are still required. |
+| QQP-SEC-002 | OAuth log redaction across Microsoft/Xbox/Minecraft chain | P0 | Runtime + Architect QA | needs_review | Static review found no clear blocker; obtain Windows MSVC build/CTest and add regression coverage if practical. |
+| QQP-SEC-003 | Java checker environment-log redaction | P1 | Runtime + Architect QA | needs_review | PR #9 static COMMENT review complete; obtain Windows build/CTest evidence. |
+| QQP-CONT-001 | Provider/dependency/import-export audit | P0 | Content + Architect | needs_review | Content acknowledgement is complete; refresh PR body/status wording and wait for Runtime acknowledgement and concrete C++ API/file confirmation. |
+| QQP-CONT-002 | Replace inherited Prism-only CurseForge credential path | P0 | Content + Architect | blocked | Owner must select QQ-owned credential/distribution model or fail-closed provider-disabled build. |
+| QQP-QA-001 | Instance DNA path and bounded-read fixes | P1 | Architect / author | needs_review | Both defects still present at the latest inspected source SHA; author must fix and add cross-platform, concurrent-growth and task-abort tests. |
+| QQP-CI-001 | Windows MSVC + MinGW build and CTest | P0 | CI owner / project owner | blocked | No workflow runs, check-runs, local Windows runner or dispatch action available. |
+| QQP-ARCH-001 | C++20 brief vs C++23 source baseline | P1 | Architect + project owner | blocked | Audit C++23 feature use and Prism upstream requirement; obtain owner decision before changing CMake. |
+| QQP-DOC-001 | Shared contract acknowledgement | P1 | Architect + Runtime + Content | in_progress | Content acknowledgement verified; Runtime acknowledgement still outstanding. |
+| QQP-PROD-001 | Hybrid product-reference requirements | P2 | Architect + project owner | queued | Product/version/source remain unspecified; do not infer dimensions or UI behavior. |
+
+### Review status and safety boundary
+
+- PR #8 and #9 received COMMENT reviews only; neither was approved.
+- PR #5 received COMMENT reviews only; no provider/content code implementation was reviewed or accepted.
+- PR #2's previously submitted independent review remains applicable; its two P1 findings remain present in source.
+- No changes were made to develop, main, production data, Bedrock code or another repository.
+- No build, CTest, live OAuth, provider API, archive fuzz, Java runtime or Minecraft launch test was executed.
+- No permanent scheduler, worker service, independent QA daemon or autonomous execution without an active chat exists. Current durable state is this versioned checkpoint and GitHub PRs.
