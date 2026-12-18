@@ -103,15 +103,22 @@ auto ArchiveReader::goToFile(const QString& filename) -> Result<std::unique_ptr<
         return std::unexpected{ QString("Failed to open archive file %1: %2").arg(m_archivePath, archive_error_string(a)) };
     }
 
-    while (f->readNextHeader() == ARCHIVE_OK) {
+    int headerStatus = ARCHIVE_OK;
+    while ((headerStatus = f->readNextHeader()) == ARCHIVE_OK) {
         if (f->filename() == filename) {
             return f;
         }
         TRY(f->skip())
     }
 
+    const QString headerError = f->error()
+        ? QString::fromUtf8(f->error())
+        : QStringLiteral("Unknown archive header error");
     archive_read_close(a);
-    return std::unexpected{ "File not found" };
+    if (headerStatus == ARCHIVE_EOF) {
+        return std::unexpected{ "File not found" };
+    }
+    return std::unexpected{ QString("Failed to read archive header: %1").arg(headerError) };
 }
 
 Result<QByteArray> ArchiveReader::readFile(const QString& fileName)
