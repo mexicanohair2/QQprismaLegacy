@@ -77,3 +77,40 @@
 Сохранить текущую реализацию как кандидат на интеграцию. Перед слиянием закрыть P1 по принудительной привязке категории к допустимому корню, добавить соответствующий тест и получить успешную сборку/Qt tests на Windows. Затем повторить независимую проверку актуального commit SHA.
 
 Никакие изменения в `develop` этим аудитом не выполнялись.
+
+
+## Follow-up review — category/root binding fix (2026-12-18)
+
+Reviewed the implementation after the Instance DNA artifact-root hardening changes.
+
+### P1 finding status: addressed in source, pending execution
+- `createInstanceDNAManifest()` now independently derives the approved Prism path for every artifact category from `instanceRoot`.
+- `JarMods` is bound to `instanceRoot/jarmods`.
+- Mods, resource packs, shader packs and texture packs are bound to the active Prism game root using the same `minecraft` versus `.minecraft` selection rule as `MinecraftInstance::gameRoot()`.
+- Caller-provided roots are compared against the derived absolute path before any directory is opened or scanned.
+- Duplicate category entries are rejected.
+- A caller can no longer relabel `config/` as Mods merely by supplying that path in `InstanceDNARequest`.
+- The public header now documents that the service enforces category-to-directory mapping.
+
+### Regression coverage added
+- Added `rejectsCategoryRelabelingOfConfigDirectory()`.
+- Added `acceptsPrismDotMinecraftGameRootWhenItIsActive()`.
+- Updated existing fixture paths to match Prism's actual game-root layout.
+- Updated deterministic relative-path expectations to include `minecraft/`.
+
+### Static review observations
+- The derived directory mapping matches the current `MinecraftInstance.cpp` implementations of `gameRoot()`, `jarModsDir()`, `modsRoot()`, `resourcePacksDir()`, `shaderPacksDir()`, and `texturePacksDir()` on `develop`.
+- The root identity check is lexical/absolute-path based and is followed by the existing canonical containment and link/reparse-point checks. It does not replace those checks.
+- No application files outside Instance DNA and its tests were changed in this follow-up.
+
+### Verification status
+- GitHub source re-read after commits: completed.
+- Category-to-root mapping static comparison against Prism accessors: completed.
+- Regression tests authored and registered in the existing Qt test executable.
+- CMake configure/build: not run.
+- Qt tests: not run.
+- Windows junction/reparse-point runtime tests: not run.
+- GitHub Actions workflow runs for the current PR head: none returned.
+- Independent dynamic QA: not completed.
+
+**Decision:** the previously reported P1 category/root confusion is addressed by the current source implementation, but QQSYS-001 remains `needs_review` until compilation, Qt tests and Windows runtime validation are executed. Do not merge PR #2.
