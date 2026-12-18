@@ -262,10 +262,10 @@ private slots:
         const auto changes = compareInstanceDNAManifests(before, after);
         QVERIFY(changes.minecraftVersionChanged);
         QCOMPARE(changes.components.size(), 3);
-        QCOMPARE(changes.components.at(0).kind == InstanceDNAChangeKind::Changed, true);
-        QCOMPARE(changes.components.at(0).previousEnabled, true);
-        QCOMPARE(changes.components.at(0).currentEnabled, false);
-        QCOMPARE(changes.artifacts.size(), 3);
+        QCOMPARE(changes->components.at(0).kind == InstanceDNAChangeKind::Changed, true);
+        QCOMPARE(changes->components.at(0).previousEnabled, true);
+        QCOMPARE(changes->components.at(0).currentEnabled, false);
+        QCOMPARE(changes->artifacts.size(), 3);
     }
 
     void largeArtifactsAreHashedWithoutWholeFileLoading()
@@ -284,6 +284,38 @@ private slots:
         QCOMPARE(
             manifest->artifacts.first().sha256,
             QString::fromLatin1(QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex()));
+    }
+
+    void parsesManifestAndRejectsTampering()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QVERIFY(writeFile(root.filePath("mods/example.jar"), "data"));
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+        });
+        auto manifest = QQSystems::createInstanceDNAManifest(request);
+        QVERIFY(manifest.has_value());
+
+        auto parsed = QQSystems::parseInstanceDNAManifest(manifest->toJson());
+        QVERIFY(parsed.has_value());
+        QCOMPARE(parsed->fingerprint, manifest->fingerprint);
+
+        auto unsupported = manifest->toJson();
+        unsupported.insert(QStringLiteral("schemaVersion"), 99);
+        QVERIFY(!QQSystems::parseInstanceDNAManifest(unsupported).has_value());
+
+        auto tampered = manifest->toJson();
+        tampered.insert(QStringLiteral("fingerprint"), QString(64, QLatin1Char('0')));
+        QVERIFY(!QQSystems::parseInstanceDNAManifest(tampered).has_value());
+
+        auto escaped = manifest->toJson();
+        auto artifacts = escaped.value(QStringLiteral("artifacts")).toArray();
+        auto artifact = artifacts.first().toObject();
+        artifact.insert(QStringLiteral("path"), QStringLiteral("../outside.jar"));
+        artifacts[0] = artifact;
+        escaped.insert(QStringLiteral("artifacts"), artifacts);
+        QVERIFY(!QQSystems::parseInstanceDNAManifest(escaped).has_value());
     }
 
     void taskWrapperPublishesCompletedManifest()
