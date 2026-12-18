@@ -86,6 +86,10 @@ private slots:
 
         ModPlatform::IndexedVersion empty;
         QVERIFY(!DependencyPlanner::makeNodeId(ModPlatform::ResourceProvider::MODRINTH, empty));
+
+        ModPlatform::IndexedVersion projectOnly;
+        projectOnly.addonId = QStringLiteral("project-without-artifact");
+        QVERIFY(!DependencyPlanner::makeNodeId(ModPlatform::ResourceProvider::MODRINTH, projectOnly));
     }
 
     void requiredDependencyIsOrderedBeforeRoot()
@@ -186,6 +190,19 @@ private slots:
     {
         auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
         root.version.mcVersion.clear();
+        root.id = DependencyPlanner::makeNodeId(root.provider, root.version).value();
+        auto input = inputFor(root);
+
+        const auto result = DependencyPlanner::build(input);
+        QVERIFY(result);
+        QVERIFY(!result->isExecutable());
+        QVERIFY(hasDiagnostic(*result, DependencyPlanDiagnosticCode::UnknownCompatibility));
+    }
+
+    void unknownLoaderMetadataBlocksPlan()
+    {
+        auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        root.version.loaders.clear();
         root.id = DependencyPlanner::makeNodeId(root.provider, root.version).value();
         auto input = inputFor(root);
 
