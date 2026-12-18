@@ -86,3 +86,25 @@ Required regression cases:
 - GitHub Actions lookup for exact head `880482226e38d028a581ef70591dd95074fb7a1a` returned zero workflow runs.
 - The checkpoint was fetched back and its contents verified. Runtime source was unchanged by the documentation consolidation.
 - No build, CTest, live Java download, cancellation test or Windows execution was run.
+
+## Newly confirmed P1 risk — failed automatic update can remove the prior runtime (2026-12-18)
+
+A follow-up source inspection found a separate data-preservation risk in the existing update path:
+
+- When `m_shouldCheckForUpdate` is true and the Java candidate already exists, `downloadJava()` still passes the existing `finalPath` directly to `ManifestDownloadTask` or `ArchiveDownloadTask`.
+- `ManifestDownloadTask::downloadJava()` creates/writes files directly under `m_final_path`; it does not stage the replacement in a separate directory.
+- `ArchiveDownloadTask::extractJava()` creates an `ExtractZipTask` targeting the same `m_final_path`.
+- The new/updated `AutoInstallJava` child-task failure handler unconditionally invokes `deletePath()`, which recursively deletes that same `finalPath`.
+
+Therefore, if an automatic update fails after an existing installation was present, cleanup can remove the previously installed runtime as well as the incomplete update. This is not a hypothetical directory-existence issue: the current code path passes the existing candidate directory to the download/extraction tasks and deletes it on failure.
+
+**Disposition:** P1 follow-up; not changed in this PR. Simply skipping cleanup is not a safe fix because ManifestDownloadTask and ArchiveDownloadTask write into the existing directory and may leave partially overwritten/corrupt files. A correct fix needs a staged update plus safe promotion/rollback (or an Architect-approved transaction primitive). The functional contract assigns filesystem transaction primitives and OperationPlan/Journal ownership to Architect. Runtime must coordinate before changing that shared boundary.
+
+Required future tests:
+1. Existing runtime remains byte-for-byte usable after manifest download failure.
+2. Existing runtime remains usable after archive download or extraction failure.
+3. Successful staged update promotes the new runtime and retires the old copy only after validation.
+4. Abort during download/extraction restores or retains the prior runtime.
+5. Failure during promotion rolls back without losing either the old runtime or recovery data.
+
+This risk means PR #10's current cleanup behavior is only safe for a newly created candidate directory, not yet proven safe for an in-place automatic update. Keep PR Draft and do not treat fallback as release-ready until this is addressed.
