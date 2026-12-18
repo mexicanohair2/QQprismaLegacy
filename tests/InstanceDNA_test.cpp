@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only AND Apache-2.0
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -23,120 +24,267 @@ private:
         return file.write(data) == data.size();
     }
 
+    static QQSystems::InstanceDNARequest requestFor(
+        const QTemporaryDir& root,
+        const QList<QQSystems::InstanceDNAArtifactRoot>& roots)
+    {
+        QQSystems::InstanceDNARequest request;
+        request.instanceRoot = root.path();
+        request.instanceUuid = QStringLiteral("instance-uuid");
+        request.minecraftVersion = QStringLiteral("1.21.1");
+        request.capturedAtUtc = QDateTime::fromString(
+            QStringLiteral("2026-12-18T00:00:00.000Z"), Qt::ISODateWithMs);
+        request.artifactRoots = roots;
+        return request;
+    }
+
 private slots:
+    void scansOnlyExplicitlyAllowlistedRoots()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QVERIFY(writeFile(root.filePath("mods/example.jar"), "mod"));
+        QVERIFY(writeFile(root.filePath("config/private.toml"), "private config"));
+        QVERIFY(writeFile(root.filePath("saves/world/level.dat"), "world"));
+        QVERIFY(writeFile(root.filePath("documents/notes.txt"), "personal"));
+
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+        });
+        auto manifest = QQSystems::createInstanceDNAManifest(request);
+
+        QVERIFY(manifest.has_value());
+        QCOMPARE(manifest->artifacts.size(), 1);
+        QCOMPARE(manifest->artifacts.first().relativePath, QStringLiteral("mods/example.jar"));
+        QCOMPARE(
+            static_cast<int>(manifest->artifacts.first().category),
+            static_cast<int>(QQSystems::InstanceDNAArtifactCategory::Mods));
+    }
+
     void createsDeterministicSortedManifest()
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("zeta.txt"), "z"));
-        QVERIFY(writeFile(root.filePath("alpha.txt"), "a"));
+        QVERIFY(writeFile(root.filePath("mods/zeta.jar"), "z"));
+        QVERIFY(writeFile(root.filePath("mods/alpha.jar"), "a"));
 
-        auto first = QQSystems::createInstanceDNAManifest(root.path(), "instance-1");
-        auto second = QQSystems::createInstanceDNAManifest(root.path(), "instance-1");
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+        });
+        auto first = QQSystems::createInstanceDNAManifest(request);
+        auto second = QQSystems::createInstanceDNAManifest(request);
 
         QVERIFY(first.has_value());
         QVERIFY(second.has_value());
-        QCOMPARE(first->files.size(), 2);
-        QCOMPARE(first->files.at(0).relativePath, QStringLiteral("alpha.txt"));
-        QCOMPARE(first->files.at(1).relativePath, QStringLiteral("zeta.txt"));
+        QCOMPARE(first->artifacts.size(), 2);
+        QCOMPARE(first->artifacts.at(0).relativePath, QStringLiteral("mods/alpha.jar"));
+        QCOMPARE(first->artifacts.at(1).relativePath, QStringLiteral("mods/zeta.jar"));
         QCOMPARE(first->fingerprint, second->fingerprint);
         QCOMPARE(first->toJson(), second->toJson());
+    }
+
+    void captureTimestampDoesNotChangeFingerprint()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QVERIFY(writeFile(root.filePath("mods/example.jar"), "mod"));
+
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+        });
+        auto first = QQSystems::createInstanceDNAManifest(request);
+        request.capturedAtUtc = request.capturedAtUtc.addDays(1);
+        auto second = QQSystems::createInstanceDNAManifest(request);
+
+        QVERIFY(first.has_value());
+        QVERIFY(second.has_value());
+        QVERIFY(first->capturedAtUtc != second->capturedAtUtc);
+        QCOMPARE(first->fingerprint, second->fingerprint);
     }
 
     void contentChangesFingerprint()
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        const auto filePath = root.filePath("config/settings.txt");
+        const auto filePath = root.filePath("mods/example.jar");
         QVERIFY(writeFile(filePath, "before"));
 
-        auto before = QQSystems::createInstanceDNAManifest(root.path(), "instance-1");
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+        });
+        auto before = QQSystems::createInstanceDNAManifest(request);
         QVERIFY(before.has_value());
 
         QVERIFY(writeFile(filePath, "after"));
-        auto after = QQSystems::createInstanceDNAManifest(root.path(), "instance-1");
+        auto after = QQSystems::createInstanceDNAManifest(request);
         QVERIFY(after.has_value());
         QVERIFY(before->fingerprint != after->fingerprint);
     }
 
-    void excludesWorldsLogsAndCaches()
+    void rejectsRootsOutsideInstance()
     {
         QTemporaryDir root;
+        QTemporaryDir outside;
         QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("saves/world/level.dat"), "world"));
-        QVERIFY(writeFile(root.filePath("logs/latest.log"), "log"));
-        QVERIFY(writeFile(root.filePath(".cache/state.bin"), "cache"));
-        QVERIFY(writeFile(root.filePath("config/mod.toml"), "config"));
+        QVERIFY(outside.isValid());
+        QVERIFY(writeFile(outside.filePath("mods/outside.jar"), "outside"));
 
-        auto manifest = QQSystems::createInstanceDNAManifest(root.path(), "instance-1");
-        QVERIFY(manifest.has_value());
-        QCOMPARE(manifest->files.size(), 1);
-        QCOMPARE(manifest->files.first().relativePath, QStringLiteral("config/mod.toml"));
-    }
-
-    void rejectsMissingRootAndInvalidLimits()
-    {
-        auto missing = QQSystems::createInstanceDNAManifest("/path/that/does/not/exist", "instance-1");
-        QVERIFY(!missing.has_value());
-
-        QTemporaryDir root;
-        QVERIFY(root.isValid());
-        QQSystems::InstanceDNAScanOptions options;
-        options.maxFileCount = 0;
-        auto invalid = QQSystems::createInstanceDNAManifest(root.path(), "instance-1", {}, options);
-        QVERIFY(!invalid.has_value());
-    }
-
-    void refusesToCreatePartialFingerprintWhenLimitExceeded()
-    {
-        QTemporaryDir root;
-        QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("one.txt"), "1"));
-        QVERIFY(writeFile(root.filePath("two.txt"), "2"));
-
-        QQSystems::InstanceDNAScanOptions options;
-        options.maxFileCount = 1;
-        auto result = QQSystems::createInstanceDNAManifest(root.path(), "instance-1", {}, options);
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, outside.filePath("mods") },
+        });
+        auto result = QQSystems::createInstanceDNAManifest(request);
         QVERIFY(!result.has_value());
-        QVERIFY(result.error().contains(QStringLiteral("file-count")));
+        QVERIFY(result.error().contains(QStringLiteral("escapes")));
     }
 
-    void refusesToCreatePartialFingerprintWhenByteLimitExceeded()
+    void recordsUnavailableAllowlistedRootsAsWarnings()
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("payload.bin"), QByteArray(16, 'x')));
 
-        QQSystems::InstanceDNAScanOptions options;
-        options.maxTotalBytes = 8;
-        auto result = QQSystems::createInstanceDNAManifest(root.path(), "instance-1", {}, options);
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+        });
+        auto result = QQSystems::createInstanceDNAManifest(request);
+
+        QVERIFY(result.has_value());
+        QVERIFY(result->artifacts.isEmpty());
+        QCOMPARE(result->warnings.size(), 1);
+        QCOMPARE(result->warnings.first().code, QStringLiteral("artifact-root-unavailable"));
+    }
+
+#ifndef Q_OS_WIN
+    void omitsFileSymlinksAndRecordsWarning()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QVERIFY(writeFile(root.filePath("mods/real.jar"), "real"));
+        QVERIFY(writeFile(root.filePath("outside.jar"), "outside"));
+        QVERIFY(QFile::link(root.filePath("outside.jar"), root.filePath("mods/linked.jar")));
+
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+        });
+        auto result = QQSystems::createInstanceDNAManifest(request);
+
+        QVERIFY(result.has_value());
+        QCOMPARE(result->artifacts.size(), 1);
+        QVERIFY(std::any_of(result->warnings.cbegin(), result->warnings.cend(), [](const auto& warning) {
+            return warning.code == QStringLiteral("filesystem-link-omitted");
+        }));
+    }
+#endif
+
+    void rejectsInvalidIdentityAndLimits()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        auto request = requestFor(root, {});
+        request.instanceUuid = QStringLiteral(" ");
+        QVERIFY(!QQSystems::createInstanceDNAManifest(request).has_value());
+
+        request.instanceUuid = QStringLiteral("instance-uuid");
+        request.options.maxFileCount = 0;
+        QVERIFY(!QQSystems::createInstanceDNAManifest(request).has_value());
+    }
+
+    void refusesPartialManifestWhenFileOrByteLimitExceeded()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QVERIFY(writeFile(root.filePath("mods/one.jar"), "123456789"));
+        QVERIFY(writeFile(root.filePath("mods/two.jar"), "2"));
+
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+        });
+        request.options.maxFileCount = 1;
+        auto countLimited = QQSystems::createInstanceDNAManifest(request);
+        QVERIFY(!countLimited.has_value());
+        QVERIFY(countLimited.error().contains(QStringLiteral("file-count")));
+
+        request.options.maxFileCount = 10;
+        request.options.maxTotalBytes = 8;
+        auto byteLimited = QQSystems::createInstanceDNAManifest(request);
+        QVERIFY(!byteLimited.has_value());
+        QVERIFY(byteLimited.error().contains(QStringLiteral("total-size")));
+    }
+
+    void cancellationStopsCapture()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QVERIFY(writeFile(root.filePath("mods/example.jar"), "mod"));
+
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+        });
+        request.options.isCancelled = [] { return true; };
+        auto result = QQSystems::createInstanceDNAManifest(request);
         QVERIFY(!result.has_value());
-        QVERIFY(result.error().contains(QStringLiteral("total-size")));
+        QVERIFY(result.error().contains(QStringLiteral("cancelled")));
     }
 
-    void rejectsEmptyInstanceId()
+    void comparisonClassifiesComponentAndArtifactChanges()
+    {
+        using namespace QQSystems;
+        InstanceDNAManifest before;
+        before.instanceUuid = QStringLiteral("uuid");
+        before.minecraftVersion = QStringLiteral("1.20.1");
+        before.components = {
+            { QStringLiteral("fabric"), QStringLiteral("1.0"), true, false },
+            { QStringLiteral("forge"), QStringLiteral("47"), true, false },
+        };
+        before.artifacts = {
+            { InstanceDNAArtifactCategory::Mods, QStringLiteral("mods/change.jar"), 3, QStringLiteral("old") },
+            { InstanceDNAArtifactCategory::Mods, QStringLiteral("mods/remove.jar"), 4, QStringLiteral("gone") },
+        };
+
+        InstanceDNAManifest after;
+        after.instanceUuid = QStringLiteral("uuid");
+        after.minecraftVersion = QStringLiteral("1.21.1");
+        after.components = {
+            { QStringLiteral("fabric"), QStringLiteral("2.0"), true, false },
+            { QStringLiteral("quilt"), QStringLiteral("0.1"), true, false },
+        };
+        after.artifacts = {
+            { InstanceDNAArtifactCategory::Mods, QStringLiteral("mods/change.jar"), 3, QStringLiteral("new") },
+            { InstanceDNAArtifactCategory::Mods, QStringLiteral("mods/add.jar"), 2, QStringLiteral("added") },
+        };
+
+        const auto changes = compareInstanceDNAManifests(before, after);
+        QVERIFY(changes.minecraftVersionChanged);
+        QCOMPARE(changes.components.size(), 3);
+        QCOMPARE(changes.artifacts.size(), 3);
+    }
+
+    void serializesTypedV1SchemaWithoutAbsolutePaths()
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        auto result = QQSystems::createInstanceDNAManifest(root.path(), "  ");
-        QVERIFY(!result.has_value());
-    }
+        QVERIFY(writeFile(root.filePath("mods/example.jar"), "data"));
 
-    void serializesSchemaAndFingerprint()
-    {
-        QTemporaryDir root;
-        QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("config.txt"), "data"));
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+        });
+        request.components = {
+            { QStringLiteral("fabric"), QStringLiteral("0.16"), true, false },
+            { QStringLiteral("net.minecraft"), QStringLiteral("1.21.1"), true, false },
+        };
+        request.java = { true, QStringLiteral("21.0.1"), 21 };
 
-        auto manifest = QQSystems::createInstanceDNAManifest(
-            root.path(), "instance-1", QJsonObject{ { QStringLiteral("minecraft"), QStringLiteral("1.21.1") } });
+        auto manifest = QQSystems::createInstanceDNAManifest(request);
         QVERIFY(manifest.has_value());
 
         const auto json = manifest->toJson();
         QCOMPARE(json.value(QStringLiteral("schemaVersion")).toInt(), 1);
-        QCOMPARE(json.value(QStringLiteral("instanceId")).toString(), QStringLiteral("instance-1"));
+        QCOMPARE(json.value(QStringLiteral("instanceUuid")).toString(), QStringLiteral("instance-uuid"));
+        QCOMPARE(json.value(QStringLiteral("minecraftVersion")).toString(), QStringLiteral("1.21.1"));
+        QCOMPARE(json.value(QStringLiteral("components")).toArray().size(), 2);
+        QCOMPARE(json.value(QStringLiteral("java")).toObject().value(QStringLiteral("majorVersion")).toInt(), 21);
+        QCOMPARE(json.value(QStringLiteral("artifacts")).toArray().size(), 1);
         QCOMPARE(json.value(QStringLiteral("fingerprint")).toString(), manifest->fingerprint);
-        QVERIFY(!QJsonDocument(json).toJson(QJsonDocument::Compact).isEmpty());
+        QVERIFY(!QJsonDocument(json).toJson(QJsonDocument::Compact).contains(root.path().toUtf8()));
     }
 };
 
