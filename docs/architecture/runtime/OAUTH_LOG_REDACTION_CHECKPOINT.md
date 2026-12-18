@@ -1,44 +1,56 @@
-# QQPrisma Runtime OAuth Log-Redaction Checkpoint
+# QQPrisma Runtime Authentication Diagnostic Redaction Checkpoint
 
 **Date:** 2026-12-18  
 **Repository:** mexicanohair2/QQprisma  
 **Base branch:** develop  
 **Base SHA:** ca9f06ffbd768a261913b4b8791a84550c901584  
 **Feature branch:** runtime/oauth-log-redaction-20261218  
-**Source implementation commits:** cebb3d617801895bf20ffe833144cd5f9aaa5f44; 8fa878bc95b522ff530cf013b823ac736d537367  
+**Latest source implementation commit:** ffa3e3aca34284129b478069cf84ddc7e9c96cb2  
 **Status:** needs_review
 
 ## Task
 
-Remove provider-controlled OAuth failure payloads and descriptions from logs and task diagnostics in both Microsoft authorization-code and device-code flows.
+Audit and redact sensitive/provider-controlled authentication response data and network error details from Microsoft/Xbox/Minecraft authentication diagnostics.
 
-## Change
+## Changes
 
-- Both OAuth reply-handler overrides now emit a fixed diagnostic that explicitly omits the response body.
-- The authorization-code OAuth error signal no longer logs or forwards provider-supplied error strings/descriptions; it emits a fixed user-safe message.
-- Device-code authorization and token-polling failures no longer log or forward provider-supplied error descriptions; they emit a fixed user-safe message.
-- OAuth flow, endpoints, scopes, token handling, callback handling and account persistence are otherwise unchanged.
+- Microsoft authorization-code reply handlers no longer log raw HTTP response bodies.
+- Authorization-code OAuth error callbacks no longer log or forward provider-controlled error strings/descriptions.
+- Device-code authorization and polling failures no longer log or forward provider-controlled OAuth error descriptions.
+- Device-code network failures no longer log or forward QNetworkReply::errorString().
+- Xbox user, XSTS authorization, Minecraft launcher-login and Minecraft profile failure messages no longer forward QNetworkReply::errorString().
+- Removed raw authentication response logging from XboxAuthorizationStep, LauncherLoginStep, EntitlementsStep and MinecraftProfileStep.
+- Removed five raw response debug statements from Parsers.cpp, which covered Xbox tokens, Minecraft profile, Mojang session profile, entitlements and Mojang launcher-login responses.
+- Preserved authentication state transitions, endpoints, scopes, token parsing/storage and retry behavior.
 
 ## Changed files
 
 - launcher/minecraft/auth/steps/MSAStep.cpp
 - launcher/minecraft/auth/steps/MSADeviceCodeStep.cpp
+- launcher/minecraft/auth/steps/XboxUserStep.cpp
+- launcher/minecraft/auth/steps/XboxAuthorizationStep.cpp
+- launcher/minecraft/auth/steps/LauncherLoginStep.cpp
+- launcher/minecraft/auth/steps/EntitlementsStep.cpp
+- launcher/minecraft/auth/steps/MinecraftProfileStep.cpp
+- launcher/minecraft/auth/Parsers.cpp
 
 ## Verification
 
-- Source fetched back from GitHub after commit.
-- Compared against develop: feature branch remains isolated and contains only the two Runtime source changes and this checkpoint.
-- Static inspection confirms both authorization-code reply handlers no longer log `reply->readAll()`, the authorization-code error signal no longer logs/forwards provider error strings, and device-code failure branches no longer log/forward provider error descriptions.
-- No local compiler, CMake configure, unit test, OAuth integration test or Windows runtime test was available/executed.
-- Independent QA is pending. Status remains needs_review.
+- All eight source files fetched back from the feature branch after updates.
+- Static inspection confirms raw response debug statements removed from the listed authentication steps and Parsers.cpp.
+- Static inspection confirms the reviewed Microsoft/Xbox/Minecraft network failure messages no longer interpolate QNetworkReply::errorString().
+- Static inspection confirms provider OAuth error descriptions are not forwarded in the reviewed authorization-code/device-code branches.
+- No local compiler, CMake configure, unit test, CTest, OAuth integration test or Windows runtime test was executed.
+- Independent QA is pending; status remains needs_review.
 
 ## Risks and limitations
 
-- This closes the observed provider-response/error-description logging paths in MSAStep.cpp and MSADeviceCodeStep.cpp. Other OAuth/authentication logging paths require separate audit.
-- This does not fix plaintext token persistence in AccountData/AccountList.
+- This is a focused authentication logging/diagnostic hardening change, not a complete authentication security fix.
+- Plaintext Microsoft token persistence in AccountData/AccountList remains a release blocker.
+- Other logging outside the reviewed authentication source files may still expose sensitive data and requires a repository-wide audit.
 - This does not establish PKCE, callback/state, or live OAuth behavior as tested.
-- No shared API, CMake, test registration, develop/main or other workstream files changed.
+- No shared API, CMake, test registration, develop/main, Bedrock or other workstream files changed.
 
 ## Next action
 
-Independent review and Windows CI/build/test. Keep the change unmerged until review; do not treat it as a complete authentication security fix.
+Independent review and Windows CI/build/test. Keep the PR unmerged until review; do not treat this as a complete authentication security certification.
