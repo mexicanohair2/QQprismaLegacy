@@ -77,3 +77,12 @@ Required regression cases:
 - Regression tests require Architect coordination; do not modify shared `tests/CMakeLists.txt` independently.
 - Keep PR #10 Draft and unmerged until focused tests, Windows CI evidence and independent review are available.
 - Next action: obtain an Architect-approved test seam and single-owner test registration plan, then add deterministic regression coverage.
+
+## Restore after checkpoint consolidation (2026-12-18)
+
+- The checkpoint consolidation commit was `880482226e38d028a581ef70591dd95074fb7a1a`; PR #10 now points to this exact head.
+- PR #10 remains open, Draft and unmerged. Latest GitHub metadata currently reports `mergeable: false`; the compare API reports 16 ahead / 0 behind, so the reason for the mergeable value is not established.
+- The compare still contains exactly the two intended paths listed above.
+- GitHub Actions lookup for exact head `880482226e38d028a581ef70591dd95074fb7a1a` returned zero workflow runs.
+- The checkpoint was fetched back and its contents verified. Runtime source was unchanged by the documentation consolidation.
+- No build, CTest, live Java download, cancellation test or Windows execution was run.
