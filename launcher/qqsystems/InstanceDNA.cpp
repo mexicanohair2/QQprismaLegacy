@@ -12,9 +12,11 @@
 #include <QMutexLocker>
 #include <QJsonDocument>
 #include <QSet>
+#include <QRegularExpression>
 #include <QStringList>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "minecraft/Component.h"
@@ -55,6 +57,33 @@ QString normalizeRelativePath(QString path)
     path = QDir::cleanPath(path);
     path.replace(QDir::separator(), '/');
     return path;
+}
+
+Result<InstanceDNAArtifactCategory> categoryFromName(const QString& name)
+{
+    if (name == QStringLiteral("mods"))
+        return InstanceDNAArtifactCategory::Mods;
+    if (name == QStringLiteral("jarMods"))
+        return InstanceDNAArtifactCategory::JarMods;
+    if (name == QStringLiteral("resourcePacks"))
+        return InstanceDNAArtifactCategory::ResourcePacks;
+    if (name == QStringLiteral("shaderPacks"))
+        return InstanceDNAArtifactCategory::ShaderPacks;
+    if (name == QStringLiteral("texturePacks"))
+        return InstanceDNAArtifactCategory::TexturePacks;
+    return std::unexpected(QStringLiteral("Unsupported Instance DNA artifact category"));
+}
+
+bool isSafeRelativePath(const QString& path, bool allowEmpty = false)
+{
+    if (path.isEmpty())
+        return allowEmpty;
+    if (QDir::isAbsolutePath(path) || normalizeRelativePath(path) != path)
+        return false;
+    const auto parts = path.split('/', Qt::SkipEmptyParts);
+    return !parts.isEmpty() && std::none_of(parts.cbegin(), parts.cend(), [](const QString& part) {
+        return part == QStringLiteral(".") || part == QStringLiteral("..");
+    });
 }
 
 bool isWithin(const QString& canonicalParent, const QString& canonicalChild)
@@ -211,6 +240,154 @@ QJsonObject InstanceDNAManifest::toJson() const
     object.insert(QStringLiteral("warnings"), warningsArray);
     object.insert(QStringLiteral("fingerprint"), fingerprint);
     return object;
+}
+
+Result<InstanceDNAManifest> parseInstanceDNAManifest(const QJsonObject& json)
+{
+    const auto schemaValue = json.value(QStringLiteral("schemaVersion"));
+    if (!schemaValue.isDouble() || schemaValue.toDouble() != 1.0)
+        return std::unexpected(QStringLiteral("Unsupported or missing Instance DNA schema version"));
+
+    const auto stringField = [&json](const QString& key) -> Result<QString> {
+        const auto value = json.value(key);
+        if (!value.isString())
+            return std::unexpected(QStringLiteral("Invalid or missing Instance DNA field: %1").arg(key));
+        return value.toString();
+    };
+
+    InstanceDNAManifest manifest;
+    manifest.schemaVersion = 1;
+    TRY_INTO(manifest.instanceUuid, stringField(QStringLiteral("instanceUuid")));
+    TRY_INTO(manifest.minecraftVersion, stringField(QStringLiteral("minecraftVersion")));
+    QString capturedAt;
+    TRY_INTO(capturedAt, stringField(QStringLiteral("capturedAtUtc")));
+    manifest.capturedAtUtc = QDateTime::fromString(capturedAt, Qt::ISODateWithMs);
+    if (!manifest.capturedAtUtc.isValid())
+        return std::unexpected(QStringLiteral("Invalid Instance DNA capture timestamp"));
+    manifest.capturedAtUtc = manifest.capturedAtUtc.toUTC();
+
+    QString fingerprint;
+    TRY_INTO(fingerprint, stringField(QStringLiteral("fingerprint")));
+    static const QRegularExpression digestPattern(QStringLiteral("^[0-9a-f]{64}$"));
+    if (!digestPattern.match(fingerprint).hasMatch())
+        return std::unexpected(QStringLiteral("Invalid Instance DNA fingerprint encoding"));
+    manifest.fingerprint = fingerprint;
+
+    const auto componentsValue = json.value(QStringLiteral("components"));
+    if (!componentsValue.isArray())
+        return std::unexpected(QStringLiteral("Instance DNA components must be an array"));
+    QSet<QString> componentIds;
+    for (const auto& value : componentsValue.toArray()) {
+        if (!value.isObject())
+            return std::unexpected(QStringLiteral("Invalid Instance DNA component record"));
+        const auto object = value.toObject();
+        const auto uid = object.value(QStringLiteral("uid"));
+        const auto version = object.value(QStringLiteral("version"));
+        const auto enabled = object.value(QStringLiteral("enabled"));
+        const auto dependencyOnly = object.value(QStringLiteral("dependencyOnly"));
+        if (!uid.isString() || uid.toString().trimmed().isEmpty() || !version.isString() ||
+            !enabled.isBool() || !dependencyOnly.isBool()) {
+            return std::unexpected(QStringLiteral("Malformed Instance DNA component record"));
+        }
+        if (componentIds.contains(uid.toString()))
+            return std::unexpected(QStringLiteral("Duplicate Instance DNA component UID"));
+        componentIds.insert(uid.toString());
+        manifest.components.append({
+            uid.toString(), version.toString(), enabled.toBool(), dependencyOnly.toBool()
+        });
+    }
+
+    const auto javaValue = json.value(QStringLiteral("java"));
+    if (!javaValue.isObject())
+        return std::unexpected(QStringLiteral("Instance DNA Java metadata must be an object"));
+    const auto javaObject = javaValue.toObject();
+    const auto javaAvailable = javaObject.value(QStringLiteral("available"));
+    const auto javaVersion = javaObject.value(QStringLiteral("version"));
+    const auto javaMajor = javaObject.value(QStringLiteral("majorVersion"));
+    if (!javaAvailable.isBool() || !javaVersion.isString() || !javaMajor.isDouble() ||
+        javaMajor.toDouble() < 0 || std::floor(javaMajor.toDouble()) != javaMajor.toDouble()) {
+        return std::unexpected(QStringLiteral("Malformed Instance DNA Java metadata"));
+    }
+    manifest.java = {
+        javaAvailable.toBool(),
+        javaVersion.toString(),
+        javaMajor.toInt(),
+    };
+
+    const auto artifactsValue = json.value(QStringLiteral("artifacts"));
+    if (!artifactsValue.isArray())
+        return std::unexpected(QStringLiteral("Instance DNA artifacts must be an array"));
+    QSet<QString> artifactIds;
+    for (const auto& value : artifactsValue.toArray()) {
+        if (!value.isObject())
+            return std::unexpected(QStringLiteral("Invalid Instance DNA artifact record"));
+        const auto object = value.toObject();
+        const auto categoryValue = object.value(QStringLiteral("category"));
+        const auto pathValue = object.value(QStringLiteral("path"));
+        const auto sizeValue = object.value(QStringLiteral("size"));
+        const auto hashValue = object.value(QStringLiteral("sha256"));
+        if (!categoryValue.isString() || !pathValue.isString() || !sizeValue.isDouble() ||
+            !hashValue.isString() || !isSafeRelativePath(pathValue.toString())) {
+            return std::unexpected(QStringLiteral("Malformed Instance DNA artifact record"));
+        }
+        const double sizeNumber = sizeValue.toDouble();
+        if (sizeNumber < 0 || std::floor(sizeNumber) != sizeNumber ||
+            sizeNumber > static_cast<double>(std::numeric_limits<qint64>::max())) {
+            return std::unexpected(QStringLiteral("Invalid Instance DNA artifact size"));
+        }
+        const auto category = categoryFromName(categoryValue.toString());
+        if (!category)
+            return std::unexpected(category.error());
+        const QString digest = hashValue.toString();
+        if (!digestPattern.match(digest).hasMatch())
+            return std::unexpected(QStringLiteral("Invalid Instance DNA artifact SHA-256"));
+        const QString key = artifactKey(*category, pathValue.toString());
+        if (artifactIds.contains(key))
+            return std::unexpected(QStringLiteral("Duplicate Instance DNA artifact path"));
+        artifactIds.insert(key);
+        manifest.artifacts.append({
+            *category, pathValue.toString(), static_cast<qint64>(sizeNumber), digest
+        });
+    }
+
+    const auto warningsValue = json.value(QStringLiteral("warnings"));
+    if (!warningsValue.isArray())
+        return std::unexpected(QStringLiteral("Instance DNA warnings must be an array"));
+    for (const auto& value : warningsValue.toArray()) {
+        if (!value.isObject())
+            return std::unexpected(QStringLiteral("Invalid Instance DNA warning record"));
+        const auto object = value.toObject();
+        const auto code = object.value(QStringLiteral("code"));
+        const auto categoryValue = object.value(QStringLiteral("category"));
+        const auto path = object.value(QStringLiteral("path"));
+        if (!code.isString() || code.toString().isEmpty() || !categoryValue.isString() ||
+            !path.isString() || !isSafeRelativePath(path.toString(), true)) {
+            return std::unexpected(QStringLiteral("Malformed Instance DNA warning record"));
+        }
+        const auto category = categoryFromName(categoryValue.toString());
+        if (!category)
+            return std::unexpected(category.error());
+        manifest.warnings.append({ code.toString(), *category, path.toString() });
+    }
+
+    std::sort(manifest.components.begin(), manifest.components.end(), [](const auto& left, const auto& right) {
+        return left.uid < right.uid;
+    });
+    std::sort(manifest.artifacts.begin(), manifest.artifacts.end(), [](const auto& left, const auto& right) {
+        const auto leftCategory = categoryName(left.category);
+        const auto rightCategory = categoryName(right.category);
+        if (leftCategory != rightCategory)
+            return leftCategory < rightCategory;
+        return left.relativePath < right.relativePath;
+    });
+
+    const QByteArray payload = QJsonDocument(canonicalPayload(manifest)).toJson(QJsonDocument::Compact);
+    const QString calculatedFingerprint = QString::fromLatin1(
+        QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex());
+    if (calculatedFingerprint != manifest.fingerprint)
+        return std::unexpected(QStringLiteral("Instance DNA fingerprint does not match manifest contents"));
+
+    return manifest;
 }
 
 InstanceDNARequest makeInstanceDNARequest(MinecraftInstance& instance, const InstanceDNAScanOptions& options)
@@ -446,10 +623,13 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
     return manifest;
 }
 
-InstanceDNAComparison compareInstanceDNAManifests(
+Result<InstanceDNAComparison> compareInstanceDNAManifests(
     const InstanceDNAManifest& before,
     const InstanceDNAManifest& after)
 {
+    if (before.schemaVersion != 1 || after.schemaVersion != 1)
+        return std::unexpected(QStringLiteral("Cannot compare unsupported Instance DNA schema versions"));
+
     InstanceDNAComparison comparison;
     comparison.instanceIdentityChanged = before.instanceUuid != after.instanceUuid;
     comparison.minecraftVersionChanged = before.minecraftVersion != after.minecraftVersion;
@@ -476,9 +656,15 @@ InstanceDNAComparison compareInstanceDNAManifests(
         const bool hadBefore = beforeComponents.contains(uid);
         const bool hasAfter = afterComponents.contains(uid);
         if (!hadBefore) {
-            comparison.components.append({ InstanceDNAChangeKind::Added, uid, {}, afterComponents.value(uid).version });
+            comparison.components.append({
+                InstanceDNAChangeKind::Added, uid, {}, afterComponents.value(uid).version,
+                false, afterComponents.value(uid).enabled, false, afterComponents.value(uid).dependencyOnly
+            });
         } else if (!hasAfter) {
-            comparison.components.append({ InstanceDNAChangeKind::Removed, uid, beforeComponents.value(uid).version, {} });
+            comparison.components.append({
+                InstanceDNAChangeKind::Removed, uid, beforeComponents.value(uid).version, {},
+                beforeComponents.value(uid).enabled, false, beforeComponents.value(uid).dependencyOnly, false
+            });
         } else {
             const auto oldComponent = beforeComponents.value(uid);
             const auto newComponent = afterComponents.value(uid);
@@ -519,12 +705,12 @@ InstanceDNAComparison compareInstanceDNAManifests(
         if (!hadBefore) {
             const auto artifact = afterArtifacts.value(key);
             comparison.artifacts.append({
-                InstanceDNAChangeKind::Added, artifact.category, artifact.relativePath, {}, artifact.sha256
+                InstanceDNAChangeKind::Added, artifact.category, artifact.relativePath, {}, artifact.sha256, 0, artifact.size
             });
         } else if (!hasAfter) {
             const auto artifact = beforeArtifacts.value(key);
             comparison.artifacts.append({
-                InstanceDNAChangeKind::Removed, artifact.category, artifact.relativePath, artifact.sha256, {}
+                InstanceDNAChangeKind::Removed, artifact.category, artifact.relativePath, artifact.sha256, {}, artifact.size, 0
             });
         } else {
             const auto oldArtifact = beforeArtifacts.value(key);
@@ -536,6 +722,8 @@ InstanceDNAComparison compareInstanceDNAManifests(
                     newArtifact.relativePath,
                     oldArtifact.sha256,
                     newArtifact.sha256,
+                    oldArtifact.size,
+                    newArtifact.size,
                 });
             }
         }
