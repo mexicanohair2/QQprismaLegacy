@@ -100,3 +100,24 @@ Do not start P2 work until the P0 account-storage and core Java runtime baseline
 - [ ] Windows protected storage behavior tested — not implemented.
 - [ ] Independent QA of PR #2 — pending.
 - [ ] Automated task queue, worker, scheduler and restart recovery — not implemented.
+
+
+## 9. P0 secret-store design research update
+
+A direct source trace confirms the plaintext path:
+`AccountData::saveState()` → `MinecraftAccount::saveToJson()` → `AccountList::saveList()` → `accounts.json`. The token helper serializes both access and refresh token strings. `QSaveFile` only performs safe file replacement; it does not encrypt the JSON.
+
+Microsoft API research compared two Windows options:
+- Credential Manager generic credential blobs are limited to 2560 bytes.
+- DPAPI `CryptProtectData` protects a data blob using the current user's logon credentials by default and adds an integrity check. The machine-wide flag must not be used for per-user account tokens.
+
+**Preferred candidate:** DPAPI CurrentUser with one versioned, encrypted per-account secret record, atomic replacement and a stable random `secretRef`. This remains a design proposal; no code has been written and no Windows API has been executed. Legacy migration must protect and read back the complete secret bundle before rewriting `accounts.json` without token fields. Any protected-store failure blocks persistent login and never triggers a plaintext fallback.
+
+Sources:
+- https://learn.microsoft.com/en-us/windows/desktop/api/dpapi/nf-dpapi-cryptprotectdata
+- https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw
+- https://learn.microsoft.com/en-us/windows/win32/api/wincred/nf-wincred-credwritew
+
+### Queue update
+- `QQP-SEC-001`: design research advanced; status remains `queued` pending Runtime Engineer review, exact file ownership and API approval.
+- Build/CTest, DPAPI runtime, migration, logout deletion and Windows MSVC/MinGW verification remain `NOT TESTED`.
