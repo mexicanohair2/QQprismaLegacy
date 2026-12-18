@@ -121,6 +121,44 @@ private slots:
         QCOMPARE(result->installOrder, QStringList({ root.id }));
     }
 
+    void optionalIncompatibleCandidateBlocksPreflight()
+    {
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        auto optional = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("optional"), QStringLiteral("optional-file"), QStringLiteral("optional-v"));
+        optional.version.mcVersion = { QStringLiteral("1.19.4") };
+
+        auto input = inputFor(root);
+        input.nodes.append(optional);
+        input.edges.append(edge(root, &optional, ModPlatform::DependencyType::OPTIONAL));
+
+        const auto result = DependencyPlanner::build(input);
+        QVERIFY(result);
+        QVERIFY(!result->isExecutable());
+        QVERIFY(hasDiagnostic(*result, DependencyPlanDiagnosticCode::IncompatibleArtifact));
+        QCOMPARE(result->edges.size(), 1);
+        QCOMPARE(result->installOrder, QStringList({ root.id }));
+        QVERIFY(!result->installOrder.contains(optional.id));
+    }
+
+    void optionalUnknownCompatibilityBlocksPreflight()
+    {
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        auto optional = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("optional"), QStringLiteral("optional-file"), QStringLiteral("optional-v"));
+        optional.version.mcVersion.clear();
+
+        auto input = inputFor(root);
+        input.nodes.append(optional);
+        input.edges.append(edge(root, &optional, ModPlatform::DependencyType::OPTIONAL));
+
+        const auto result = DependencyPlanner::build(input);
+        QVERIFY(result);
+        QVERIFY(!result->isExecutable());
+        QVERIFY(hasDiagnostic(*result, DependencyPlanDiagnosticCode::UnknownCompatibility));
+        QCOMPARE(result->edges.size(), 1);
+        QCOMPARE(result->installOrder, QStringList({ root.id }));
+        QVERIFY(!result->installOrder.contains(optional.id));
+    }
+
     void sharedTransitiveDependencyIsInstalledOnce()
     {
         const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
