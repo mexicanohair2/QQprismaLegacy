@@ -121,3 +121,51 @@ Status: implemented on branch; needs_review pending build, tests and independent
 
 ### Next task
 Correct Instance DNA scan scope to explicit approved roots and replace arbitrary metadata with a typed, privacy-filtered metadata adapter. Do not mark QQSYS-001 complete until cancellation/comparison gaps are addressed, the tests are executed, and the updated implementation receives another independent review.
+
+
+## Session restore and implementation follow-up — 2026-12-18
+
+### Live GitHub state at start of this follow-up
+- Repository confirmed: `mexicanohair2/QQprisma`.
+- Working branch: `feature/qqprisma-system-features`.
+- Branch HEAD before this follow-up: `c1811598cf7cfb26b7595b54c7fc4dc457146059`.
+- Comparison against `develop`: 50 commits ahead, 0 behind; `develop` remains the base at `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Draft PR #2: open, unmerged; head matched the working branch; GitHub reported mergeable=true on the latest PR fetch.
+- Bedrock PR #1: still separate, open Draft and unmerged. Latest observed Bedrock branch head: `cc962e742afdc78be90142e65352b12333fa05be`.
+- No Bedrock source, branch or PR files were changed by this QQ Systems follow-up.
+
+### Work completed in this follow-up
+- Re-read the current source, test suite, QA report, PR metadata and both workstream states.
+- Confirmed the earlier QA findings had since been addressed in the current source at source-review level: explicit artifact roots, typed Prism metadata, cancellation/task adapter, comparison, parser, structured warnings and Windows reparse-point detection are present.
+- Improved canonical serialization so manually constructed manifests also serialize components and artifacts in deterministic order.
+- Changed hashing to open the already-resolved canonical path, reducing exposure to a replaced symlink at the original entry path.
+- Added a regression test for canonical serialization order.
+- Clarified in the public header that the Task adapter must be submitted through Prism's task runner for background execution; calling `start()` directly runs on the caller thread.
+
+### Files changed in this follow-up
+- `launcher/qqsystems/InstanceDNA.cpp`
+- `launcher/qqsystems/InstanceDNA.h`
+- `tests/InstanceDNA_test.cpp`
+- `docs/QQPRISMA_SYSTEM_FEATURES.md`
+- `docs/PROJECT_CHECKPOINT.md`
+
+### Verification and QA
+- GitHub source reads and compare: completed.
+- Qt test source registration in `tests/CMakeLists.txt`: verified.
+- Launcher source registration in `launcher/CMakeLists.txt`: verified.
+- Test cases present in source: 16 test slots.
+- Local CMake configure/build: not run.
+- Qt test executable: not run.
+- GitHub Actions workflow runs for the working branch head: none returned.
+- PR #2 reviews and inline review threads: none submitted.
+- Independent QA status: **needs_review**. The committed QA report documents the earlier source baseline; the updated implementation still needs a fresh review and runtime/build validation.
+
+### Remaining risks
+- File-change detection is best-effort (canonical path, size and last-modified timestamp), not a stable file-handle identity check or atomic snapshot.
+- Windows junction/reparse-point behavior is implemented defensively but has not been exercised on Windows.
+- Filesystem enumeration/read-permission edge cases have not been tested on supported platforms.
+- No UI integration, manifest history, export/import, restore or AI adapter exists.
+- PR #2 remains Draft and must not be merged automatically.
+
+### Next action
+Run CMake configure/build and the focused Qt test target on a real build host or functioning CI runner; then obtain a fresh independent review of the current branch head. Keep PR #2 Draft until both checks are complete.
