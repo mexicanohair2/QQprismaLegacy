@@ -188,7 +188,8 @@ The reference code is not treated as a security authority or a compatibility spe
 - Workstream: Content & Lifecycle.
 - Branch: `feature/content-lifecycle-foundation`.
 - Base: `develop` = `ca9f06ffbd768a261913b4b8791a84550c901584`.
-- Previous documentation checkpoint: `f9ba18e318f8799253de68c6d6fe0fd9231395f9`.
-- Current work: lifecycle contract aligned to the proposed shared contract; provider/dependency/import/export source audit added.
+- Draft PR: #5 — https://github.com/mexicanohair2/QQprisma/pull/5.
+- Current branch head at checkpoint creation: `1fb1510f665727b9e283bc7d0665298015db3b19` (checkpoint commit itself will advance the head).
+- Deliverables: lifecycle contract aligned to proposed shared contract; provider/dependency/import/export source audit.
 - Code/build/tests: no application code changed; no build or tests run.
 - Next action: Master review and API ownership agreement, then implement the isolated Content-owned DependencyPlanner with fixture tests. No shared headers or CMake files without approval.
