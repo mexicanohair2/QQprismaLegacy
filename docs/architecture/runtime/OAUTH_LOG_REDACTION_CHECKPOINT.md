@@ -5,7 +5,7 @@
 **Base branch:** develop  
 **Base SHA:** ca9f06ffbd768a261913b4b8791a84550c901584  
 **Feature branch:** runtime/oauth-log-redaction-20261218  
-**Latest branch commit:** d066c44fa32f2e75fd6d589ff06a88b8fb860e37  
+**Source implementation commits:** cebb3d617801895bf20ffe833144cd5f9aaa5f44; 8fa878bc95b522ff530cf013b823ac736d537367  
 **Status:** needs_review
 
 ## Task
@@ -27,7 +27,7 @@ Remove provider-controlled OAuth failure payloads and descriptions from logs and
 ## Verification
 
 - Source fetched back from GitHub after commit.
-- Compared against develop: 4 commits ahead, 0 behind; two modified source files plus this checkpoint.
+- Compared against develop: feature branch remains isolated and contains only the two Runtime source changes and this checkpoint.
 - Static inspection confirms both authorization-code reply handlers no longer log `reply->readAll()`, the authorization-code error signal no longer logs/forwards provider error strings, and device-code failure branches no longer log/forward provider error descriptions.
 - No local compiler, CMake configure, unit test, OAuth integration test or Windows runtime test was available/executed.
 - Independent QA is pending. Status remains needs_review.
