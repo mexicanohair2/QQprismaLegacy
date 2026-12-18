@@ -121,9 +121,9 @@ void MSADeviceCodeStep::deviceAuthorizationFinished(QByteArray* response)
 
     auto rsp = parseDeviceAuthorizationResponse(*response);
     if (!rsp.error.isEmpty() || !rsp.error_description.isEmpty()) {
-        qWarning() << "Device authorization failed:" << rsp.error;
-        emit finished(AccountTaskState::STATE_FAILED_HARD,
-                      tr("Device authorization failed: %1").arg(rsp.error_description.isEmpty() ? rsp.error : rsp.error_description));
+        const auto message = tr("Microsoft device authorization failed. Please try again.");
+        qWarning() << message;
+        emit finished(AccountTaskState::STATE_FAILED_HARD, message);
         return;
     }
     if (rsp.device_code.isEmpty() || rsp.user_code.isEmpty() || rsp.verification_uri.isEmpty() || rsp.expires_in == 0) {
@@ -251,9 +251,9 @@ void MSADeviceCodeStep::authenticationFinished(QByteArray* response)
         return;
     }
     if (!rsp.error.isEmpty() || !rsp.error_description.isEmpty()) {
-        qWarning() << "Device Access failed:" << rsp.error;
-        emit finished(AccountTaskState::STATE_FAILED_HARD,
-                      tr("Device Access failed: %1").arg(rsp.error_description.isEmpty() ? rsp.error : rsp.error_description));
+        const auto message = tr("Microsoft device authorization failed. Please try again.");
+        qWarning() << message;
+        emit finished(AccountTaskState::STATE_FAILED_HARD, message);
         return;
     }
     if (!m_request->wasSuccessful() || m_request->error() != QNetworkReply::NoError) {
