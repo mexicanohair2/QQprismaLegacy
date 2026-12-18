@@ -83,7 +83,7 @@ The following is a planning aid, not a replacement for version metadata. Legacy 
 
 1. MinecraftAccount::saveToJson() delegates to AccountData::saveState().
 2. AccountData::saveState() serializes the MSA, Xbox/user, Minecraft-services and Yggdrasil token structures.
-3. tokenToJSONV3() writes non-empty token and refresh_token values into JSON properties.
+3. tokenToJSONV3() writes non-empty token and refresh_token values plus the token extra map into JSON properties.
 4. Token::persistent defaults to true in AccountData.h.
 5. AccountList::saveList() serializes every account into the account-list JSON and writes it through QSaveFile.
 6. The current writer sets Qt file permissions to owner/user read and write, then commits the file atomically.
