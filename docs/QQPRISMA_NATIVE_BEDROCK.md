@@ -448,3 +448,46 @@ This entry supersedes the earlier restoration entries. Values below were read fr
 
 ### Safety boundary
 Do not guess or hardcode the Minecraft AUMID/package family. Do not launch arbitrary executables, alter Store/Xbox registration, download packages, bypass licensing/authentication, or touch game/user data. Keep PR #1 Draft and do not merge without explicit approval.
+
+
+
+## Session restoration — 2026-12-18 (current verified state)
+
+This entry supersedes all earlier remote-state values in this document.
+
+### Repository and PR
+- Repository: `mexicanohair2/QQPrisma` (GitHub API canonicalized display casing as `QQprisma`).
+- Default/base branch: `develop`.
+- Working branch: `feature/qqprisma-native-bedrock`.
+- Working branch HEAD before this checkpoint commit: `94cf032fbac5dddd53768c8f27bc112bb2a7f391`.
+- `develop` HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Compare: 16 commits ahead, 0 behind; merge base is `develop`.
+- Six changed paths relative to `develop`: this checkpoint, `launcher/CMakeLists.txt`, `launcher/bedrock/BedrockLauncherService.h`, `tests/BedrockLauncherService_test.cpp`, `tests/CMakeLists.txt`, and `tools/bedrock/Inspect-MinecraftForWindows.ps1`.
+- PR #1 is open, Draft, unmerged; head is `94cf032fbac5dddd53768c8f27bc112bb2a7f391`, base is `develop`. GitHub reports mergeable, which is not evidence of build or test success.
+- `develop` remains unchanged.
+
+### CI status
+- GitHub Actions workflow runs for this HEAD: zero for `pull_request`, zero for `push`.
+- Combined commit status endpoint returned zero status entries.
+- `.github/workflows/build.yml` was re-read from `develop`; it defines `pull_request` and `workflow_dispatch` triggers and build/test matrix jobs including Windows.
+- No workflow was started in this session. CI is unexecuted, not passed or failed.
+- The connected GitHub toolset has no workflow-dispatch action; do not claim a manual run was triggered.
+
+### Static source review
+- Re-read the service interface, fake Qt test, both CMake registration files, and the diagnostic PowerShell script from the current branch.
+- The service interface remains platform-neutral and does not depend on Windows APIs or Java instance types.
+- The Qt test covers forwarding of all declared detection/launch enum states and diagnostic strings through a fake implementation. It does not exercise a concrete Windows adapter.
+- The test remains registered in the existing `TEST_SOURCES` / `create_test_sourcelist` mechanism and linked through `Launcher_logic` plus Qt Test.
+- The PowerShell script remains read-only by inspection and scopes `Get-AppxPackage` to the current user (no `-AllUsers`); it has not been executed.
+- Static review only: no CMake configure, compilation, linking, Qt test execution, PowerShell runtime, or Windows activation was performed.
+
+### Active tasks and blockers
+1. **P1 — Windows identity discovery:** blocked until the diagnostic script is run on a real Windows machine with Minecraft for Windows installed and its Minecraft-filtered output is supplied.
+2. **P1 — Build/CI validation:** blocked until an actual Build workflow run is available; inspect Windows build and CTest jobs rather than infer success from PR metadata.
+3. **P2 — Native Windows adapter:** do not implement guessed package identity/AUMID matching before the target-machine evidence exists.
+- No edition selector, Windows adapter, or Bedrock launch activation is implemented.
+- Independent QA: `needs_review`.
+- No persistent coordinator/task queue/scheduler/always-on worker exists in this project. None was added without an architectural need.
+
+### Safety boundary
+Do not guess or hardcode the Minecraft AUMID/package family. Do not launch arbitrary executables, alter Store/Xbox registration, download packages, bypass licensing/authentication, or access/modify game saves. Keep PR #1 Draft. Do not merge or modify `develop` without explicit approval.
