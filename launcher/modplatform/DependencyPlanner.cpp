@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <functional>
 #include <queue>
-#include <set>
 
 namespace QQPrisma::Content {
 namespace {
@@ -200,9 +199,7 @@ Result<DependencyPlan> DependencyPlanner::build(const DependencyPlanInput& input
     }
 
     QMap<QString, QList<const DependencyPlanEdge*>> requiredEdges;
-    QMap<QString, QList<const DependencyPlanEdge*>> outgoingEdges;
     for (const auto& edge : input.edges) {
-        outgoingEdges[edge.sourceNodeId].append(&edge);
         if (edge.declaration.type == ModPlatform::DependencyType::REQUIRED) {
             requiredEdges[edge.sourceNodeId].append(&edge);
         }
