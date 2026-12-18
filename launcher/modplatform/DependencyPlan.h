@@ -4,6 +4,7 @@
 #include <QList>
 #include <QString>
 #include <QStringList>
+#include <QSet>
 #include <optional>
 
 #include "Result.h"
