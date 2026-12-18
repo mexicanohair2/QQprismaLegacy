@@ -385,3 +385,64 @@ A public API change requires:
 ---
 
 **Contract state:** proposed architecture baseline. It becomes implementation authority after the architect and both engineers acknowledge it; it does not assert that any new API has been implemented.
+
+
+## 16. P0 Microsoft secret persistence — source map and implementation proposal
+
+### Verified current persistence path on develop
+
+The source path is confirmed by direct inspection:
+
+`AccountData::saveState()` serializes `msaToken`, `userToken`, and `mojangservicesToken` through `tokenToJSONV3()`; that helper writes both `token` and `refresh_token` as JSON strings. `MinecraftAccount::saveToJson()` delegates to `data.saveState()`. `AccountList::saveList()` places each account JSON object in the `accounts` array and commits it to the configured `accounts.json` path using `QSaveFile`. `Application.cpp` configures this path as `accounts.json`.
+
+Atomic file replacement is not encryption. The current implementation therefore violates the QQPrisma no-plaintext-token requirement.
+
+### Windows protected-store options
+
+| Option | Protection model | Constraint | Current assessment |
+|---|---|---|---|
+| Windows Credential Manager generic credentials | OS-managed current-user credential set through `CredWriteW/CredReadW/CredDeleteW` | Generic credential blob is limited to 5 × 512 bytes (2560 bytes). Requires explicit size handling and careful per-field namespacing. | Viable, but token sizes must be measured and rejected safely above the limit. |
+| DPAPI `CryptProtectData` / `CryptUnprotectData` | OS-managed encryption tied by default to the current user credentials; includes a keyed integrity check. | User-profile/computer dependency; data loss may occur after certain administrative password resets. Must not use `CRYPTPROTECT_LOCAL_MACHINE` for user tokens. | Preferred candidate for an encrypted per-account secret blob because it avoids the 2560-byte generic-credential limit. Requires explicit Windows CI and migration tests. |
+
+### Proposed boundary (not yet implemented or approved as a public API)
+
+- `SecretStore` is the only persistence boundary allowed to handle access/refresh tokens.
+- Store records are keyed by a generated, persistent random account UUID (`secretRef`), not display name, profile name, raw profile ID or an arbitrary filesystem path.
+- Windows implementation candidate: DPAPI CurrentUser protection (`dwFlags = 0`, no machine-wide protection), with `CRYPTPROTECT_UI_FORBIDDEN`; store the resulting ciphertext in a private per-account record using atomic replacement. No token plaintext is written to the record.
+- Use an explicit versioned envelope and authenticated DPAPI output. Reject corrupt, truncated, unsupported-version and wrong-user records; never silently create an empty account or fall back to JSON.
+- Keep secrets out of generic account JSON, settings, logs, crash reports, backups, exports, Instance DNA manifests and diagnostic uploads.
+- Expose typed failures such as `Unavailable`, `AccessDenied`, `NotFound`, `CorruptRecord`, `UnsupportedVersion`, `TooLarge`, `CryptoFailure` and `StorageFailure`.
+- Secret buffers must have a bounded lifetime and best-effort zeroization; never include secret bytes in error text.
+- The API must support atomic account-secret replacement and deletion on logout/account removal. Multi-token updates must not leave a mixed old/new token set after failure.
+
+### Legacy migration policy
+
+- Detect legacy JSON token fields without logging their values.
+- Migration must first protect the complete account-secret bundle successfully, then atomically rewrite `accounts.json` without token fields.
+- If protected storage fails, do not write tokens back to JSON, do not refresh/sign in using a plaintext persistence fallback, and do not destroy the only recoverable legacy data automatically. Mark the account as requiring user action and explain that re-authentication may be required.
+- Do not claim migration is complete until a read-back through the protected store succeeds and a re-read of `accounts.json` confirms no access/refresh token fields remain.
+- Exclude protected-secret records from all backup/export/diagnostic paths.
+
+### Required tests
+
+1. Round-trip a synthetic secret bundle through the Windows protected store.
+2. Reject corrupted, truncated and unsupported-version records.
+3. Simulate DPAPI failure and assert that no plaintext file or JSON fallback is written.
+4. Verify `AccountData::saveState()` and `MinecraftAccount::saveToJson()` contain no access/refresh token values.
+5. Verify migration writes the protected bundle before removing legacy fields.
+6. Simulate protected-store failure during migration and verify legacy data is not overwritten or silently deleted.
+7. Verify logout/account removal deletes the protected record and handles delete failure explicitly.
+8. Verify backup/export/diagnostic code never includes secret records.
+9. Verify user-scoped protection does not use `CRYPTPROTECT_LOCAL_MACHINE`.
+10. Run tests on both Windows MSVC and MinGW CI configurations.
+
+### Ownership and change control
+
+Runtime Engineer owns the account flow and account persistence integration. Architect owns the shared `SecretStore` API, error model and persistence contract. Runtime Engineer must declare exact files before implementation. No Content & Lifecycle file may be edited for this task. No shared CMake change without architect approval.
+
+References:
+- Microsoft `CryptProtectData`: https://learn.microsoft.com/en-us/windows/desktop/api/dpapi/nf-dpapi-cryptprotectdata
+- Microsoft `CREDENTIALW` / generic credential blob limit: https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw
+- Microsoft `CredWriteW`: https://learn.microsoft.com/en-us/windows/win32/api/wincred/nf-wincred-credwritew
+
+**Decision state:** DPAPI CurrentUser per-account record is the preferred design candidate, not an implemented feature. Runtime/architect review and Windows test evidence are required before calling it approved.
