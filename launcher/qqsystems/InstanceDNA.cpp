@@ -118,6 +118,46 @@ Result<bool> isLinkOrReparsePoint(const QFileInfo& info)
 #endif
 }
 
+QString expectedArtifactRootPath(InstanceDNAArtifactCategory category, const QString& instanceRoot)
+{
+    const QDir instanceDirectory(instanceRoot);
+    switch (category) {
+        case InstanceDNAArtifactCategory::JarMods:
+            return QDir::cleanPath(instanceDirectory.filePath(QStringLiteral("jarmods")));
+        case InstanceDNAArtifactCategory::Mods:
+        case InstanceDNAArtifactCategory::ResourcePacks:
+        case InstanceDNAArtifactCategory::ShaderPacks:
+        case InstanceDNAArtifactCategory::TexturePacks: {
+            const QFileInfo minecraftDirectory(instanceDirectory.filePath(QStringLiteral("minecraft")));
+            const QFileInfo dotMinecraftDirectory(instanceDirectory.filePath(QStringLiteral(".minecraft")));
+            const QString gameDirectory = dotMinecraftDirectory.exists() && !minecraftDirectory.exists()
+                ? dotMinecraftDirectory.filePath()
+                : minecraftDirectory.filePath();
+            QString child;
+            switch (category) {
+                case InstanceDNAArtifactCategory::Mods: child = QStringLiteral("mods"); break;
+                case InstanceDNAArtifactCategory::ResourcePacks: child = QStringLiteral("resourcepacks"); break;
+                case InstanceDNAArtifactCategory::ShaderPacks: child = QStringLiteral("shaderpacks"); break;
+                case InstanceDNAArtifactCategory::TexturePacks: child = QStringLiteral("texturepacks"); break;
+                case InstanceDNAArtifactCategory::JarMods: break;
+            }
+            return QDir::cleanPath(QDir(gameDirectory).filePath(child));
+        }
+    }
+    return {};
+}
+
+bool sameFilesystemPath(const QString& left, const QString& right)
+{
+#ifdef Q_OS_WIN
+    return QDir::cleanPath(QFileInfo(left).absoluteFilePath()).compare(
+        QDir::cleanPath(QFileInfo(right).absoluteFilePath()), Qt::CaseInsensitive) == 0;
+#else
+    return QDir::cleanPath(QFileInfo(left).absoluteFilePath()) ==
+        QDir::cleanPath(QFileInfo(right).absoluteFilePath());
+#endif
+}
+
 bool isCancelled(const InstanceDNAScanOptions& options)
 {
     return options.isCancelled && options.isCancelled();
@@ -519,6 +559,7 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
     qint64 directoriesVisited = 0;
     qint64 entriesVisited = 0;
 
+    QSet<int> seenCategories;
     for (const auto& artifactRoot : request.artifactRoots) {
         if (isCancelled(request.options))
             return std::unexpected(QStringLiteral("Instance DNA scan cancelled"));
@@ -527,6 +568,17 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
             return std::unexpected(QStringLiteral("Allowlisted artifact roots must be absolute paths"));
         if (categoryName(artifactRoot.category) == QStringLiteral("unknown"))
             return std::unexpected(QStringLiteral("Unknown Instance DNA artifact category"));
+
+        const int categoryId = static_cast<int>(artifactRoot.category);
+        if (seenCategories.contains(categoryId))
+            return std::unexpected(QStringLiteral("Duplicate Instance DNA artifact category"));
+        seenCategories.insert(categoryId);
+
+        const QString expectedRoot = expectedArtifactRootPath(artifactRoot.category, request.instanceRoot);
+        if (expectedRoot.isEmpty() || !sameFilesystemPath(artifactRoot.absolutePath, expectedRoot)) {
+            return std::unexpected(QStringLiteral("Artifact root does not match the approved Prism directory for category '%1'")
+                .arg(categoryName(artifactRoot.category)));
+        }
 
         const QFileInfo rootInfo(artifactRoot.absolutePath);
         if (!rootInfo.exists() || !rootInfo.isDir()) {
