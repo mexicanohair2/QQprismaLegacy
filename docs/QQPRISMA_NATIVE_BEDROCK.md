@@ -736,15 +736,16 @@ Keep PR #1 Draft. Do not merge, change `develop`, trigger production deployment,
 - PR #1 remains Draft. Do not merge or modify `develop` without explicit approval.
 
 
-## Orchestrator restoration — 2026-12-18 (follow-up verification)
+## Orchestrator restoration — 2026-12-18 (checkpoint commit and final verification)
 
-### Live GitHub state
+### Live GitHub state immediately before this checkpoint commit
 - Repository: `mexicanohair2/QQprisma`; project: QQPrisma native Bedrock integration.
-- Working branch `feature/qqprisma-native-bedrock` HEAD and PR #1 head: `09ed2af91a26cbb7c40a3991874a1c0d04182689`.
+- Working branch `feature/qqprisma-native-bedrock` HEAD and PR #1 head: `490770eb2d8130a14769d370ee8fe504d3ed879f`.
 - Base `develop` HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`.
-- PR #1 remains open, Draft, unmerged. Direct REST metadata reports `mergeable: true`, `mergeable_state: clean`.
-- Compare: 23 commits ahead, 0 behind; six changed paths remain unchanged.
+- PR #1 remains open, Draft, unmerged. GitHub returned `mergeable: null`, `mergeable_state: unknown` after the latest checkpoint commit.
+- Compare: 24 commits ahead, 0 behind; six changed paths remain unchanged.
 - No changes were made to `develop`.
+- This checkpoint update is committed separately; its resulting commit SHA is returned by GitHub and verified as the current branch/PR head after the write.
 
 ### CI workflow clarification
 - The file `.github/workflows/build.yml` is present in the working branch (blob `48785b082757bf0ef8217f56df8d873d603cfcb2`).
@@ -758,5 +759,5 @@ Keep PR #1 Draft. Do not merge, change `develop`, trigger production deployment,
 - No PowerShell runtime, CMake configure, compilation, link, Qt test, Windows discovery, or activation was run.
 - Windows identity evidence remains P1 blocked; CI/build evidence remains P1 blocked; Windows adapter and edition UI remain queued behind those prerequisites.
 - Independent QA remains `needs_review`.
-- No task queue, scheduler, persistent worker, or always-on coordinator exists in this project. Do not claim otherwise.
+- No task queue, scheduler, persistent worker, or always-on coordinator exists in this project.
 - PR #1 remains Draft. No merge or `develop` modification was performed.
