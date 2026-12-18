@@ -7,7 +7,7 @@
 **Feature branch:** runtime/java-runtime-fallback-20261218
 **Implementation commit:** 88dcefcd0122cc2c6af98e73f29dc29095dccdea
 **Implementation branch head:** d4c2d65b6ae3e9723edd2c214ee3bbc9f495c8d3
-**Latest source change:** bd7f8517389f2adcdbd1dcfdd92bd1ed13816ec2
+**Latest source change:** 137453309793b66c6ee0775f24db20ae2a2bbe38
 **Status:** needs_review
 
 ## Problem
@@ -72,11 +72,13 @@ A second failure path was confirmed in the current develop implementation and co
 
 The updated branch behavior:
 1. Emits a fixed warning without logging provider-controlled metadata.
-2. During an update, if the existing runtime directory is present, preserves it and selects the existing compatible runtime through setJavaPathFromPartial().
+2. During an update, if the existing Java executable is present, preserves it and selects the existing compatible runtime through setJavaPathFromPartial(). An incomplete directory without the executable is not treated as a valid installed runtime.
 3. Otherwise, skips the unusable candidate and calls tryNextMajorJava().
 4. Does not delete the runtime directory in the Unknown case.
 
-This is a source-level correction. No test currently exercises this branch. The existing regression-test blocker remains: Qt test source registration is centralized in shared tests/CMakeLists.txt, and AutoInstallJava has no injectable metadata/download seam. No shared CMake file was changed.
+This is a source-level correction. No test currently exercises this branch.
+Follow-up hardening: the update-preservation check verifies the actual Java executable under the existing runtime's bin directory, not merely the runtime directory. This avoids treating an incomplete directory as a usable installation.
+ The existing regression-test blocker remains: Qt test source registration is centralized in shared tests/CMakeLists.txt, and AutoInstallJava has no injectable metadata/download seam. No shared CMake file was changed.
 
 ## Fresh repository restore (2026-12-18)
 
