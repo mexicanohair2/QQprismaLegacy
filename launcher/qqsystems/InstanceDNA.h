@@ -53,7 +53,7 @@ struct InstanceDNAArtifactRoot {
 
 struct InstanceDNAWarning {
     QString code;
-    InstanceDNAArtifactCategory category;
+    QString category;
     QString relativePath;
 };
 
