@@ -180,7 +180,7 @@ A GitHub Issue creation attempt for `QQP-SEC-001` returned HTTP 410: “Issues h
 - develop HEAD remains ca9f06ffbd768a261913b4b8791a84550c901584.
 - The root CMakeLists.txt still sets CMAKE_CXX_STANDARD 23. The product brief's C++20 statement remains unresolved; no standard change was made.
 - Branches verified:
-  - architecture/functional-matrix-contract-20261218: 4d0226096b0d2ec007ee88c5bad4e318fa166daa after the contract decision update.
+  - architecture/functional-matrix-contract-20261218: advanced by the contract and checkpoint documentation commits recorded in PR #4; use the live branch head rather than a self-referential SHA stored inside this checkpoint.
   - feature/qqprisma-system-features: ce2057d768b9e8bd04cea4f1df14f2248efcd9e5.
   - feature/content-lifecycle-foundation: ae39b06cdd5c2c58e17a41f26eaa69c39712d8ba.
   - runtime/runtime-baseline-audit-20261218: 900d400086fcfaecb4f74ed961f9a3868c1c59b3.
@@ -256,3 +256,19 @@ The shared functional contract was updated to version 0.2 on this branch.
 5. Obtain actual Windows MSVC and MinGW CI results before treating P0 security work or PR #2 as verified.
 6. Keep PRs Draft and do not merge without explicit user approval.
 
+
+
+### Direct source re-verification — Runtime and provider security
+
+The Master re-fetched the following files from develop after reading PR #6 and PR #5:
+
+- launcher/minecraft/auth/steps/MSAStep.cpp, blob SHA 51a5e5ce0c420ec97c3643cf17b0c52d0cdf4293:
+  - Lines 87–90: the custom out-of-band OAuth reply handler logs reply->readAll() on request failure.
+  - Lines 104–107: the HTTP server OAuth reply handler independently logs reply->readAll() on request failure.
+  - The authorization-code flow constructs QOAuth2AuthorizationCodeFlow and does not explicitly call setPkceMethod() in the inspected source.
+- launcher/minecraft/auth/steps/MSADeviceCodeStep.cpp, blob SHA 2b4b27e06df0ae334203a56d8c1ade025186fb18:
+  - Device-code polling is a separate grant. The inspected error paths log error identifiers and network error strings, not the complete response body. Continue checking polling interval, expiration, cancellation, HTTPS and secret lifetime before closing QQP-SEC-002.
+- CMakeLists.txt, blob SHA 80a78b670e68e6811034a0290a965750a4dc87aa:
+  - Lines 280–282 explicitly say the embedded CurseForge key is issued specifically for Prism Launcher and must be changed for derivative work. This independently confirms QQP-CONT-002. Do not copy or reuse that key.
+
+These are source-level findings only. No OAuth request, provider request, secret-storage call, build or test was executed.
