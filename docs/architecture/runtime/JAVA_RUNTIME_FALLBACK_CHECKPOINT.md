@@ -119,3 +119,32 @@ This risk means PR #10's current cleanup behavior is only safe for a newly creat
 - Runtime Engineer reviewed contract v0.2 on Architect PR #4 and posted acknowledgement/coordination request: https://github.com/mexicanohair2/QQprisma/pull/4#issuecomment-7850216353. Requested an approved staged-replacement/OperationPlan/Journal API, deterministic AutoInstallJava test seam and single-owner test registration, plus SecretStore integration ownership/API details.
 - **Next action:** wait for Architect's explicit API/ownership response before implementing staged Java replacement or touching shared tests/CMake. Continue only independent Runtime-owned work in the meantime.
 - This checkpoint update changes documentation only; it does not alter runtime source, shared APIs, CMake, `develop`, `main` or production.
+
+
+## Runtime restore and SecretStore integration review — 2026-12-18 22:15 UTC+03
+
+### Live repository snapshot
+
+- Repository: `mexicanohair2/QQprisma`; default branch: `develop`; observed develop SHA: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Runtime PRs remain open Draft / unmerged:
+  - #8 OAuth redaction + PKCE: `5dae916099826979de548e97a5cc36065827a04d`, 25 ahead / 0 behind.
+  - #9 Java Checker environment redaction: `3c3e894db48969a83e021cfdccb58c233cfeab07`, 3 ahead / 0 behind.
+  - #10 Java fallback: `00c4f4c6708f9b8b183f61523ba1bd5548212b38`, 22 ahead / 0 behind.
+  - #11 loader Java compatibility audit: `0a8ca916b475075bf9d6949a7b36a850c91e9821`, 2 ahead / 0 behind.
+- Exact-head GitHub Actions `pull_request` workflow lookups for all four Runtime PR heads returned zero runs. No build, CTest, MSVC, live OAuth, Java runtime or Windows execution is evidenced.
+
+### Architect SecretStore branch discovered
+
+- Architect PR #14 is open Draft / unmerged, head `c0e56ba8a160138c7279513c17c0f158ba9502c7`, 12 ahead / 0 behind.
+- Current PR #14 branch includes `launcher/security/SecretStore.h`, `WindowsDPAPISecretStore.h/.cpp`, `tests/SecretStore_test.cpp`, launcher/test CMake source registration, and conditional `Crypt32` linkage.
+- Re-fetched PR #14 CMake confirms `target_link_libraries(Launcher_logic PRIVATE Crypt32)` under `if(WIN32)`. A prior Runtime comment incorrectly described this as missing based on the `develop` baseline; a correction was posted on PR #14. Do not retain the old observation as an open finding.
+- Runtime posted integration questions on PR #14: canonical PathPolicy-approved storage directory, payload schema ownership, and safe legacy account migration/rollback policy. The primitive does not yet include AccountData/MinecraftAccount/AccountList integration.
+- Runtime's initial contract acknowledgement and ownership request remain posted on PR #4. No Architect response to the staged Java replacement / test seam / SecretStore integration questions was present in the latest comment snapshot.
+- PR #14 is Architect-owned. Runtime has not modified its branch or shared CMake files.
+
+### Runtime disposition
+
+- P1 Java in-place update data-loss risk remains unresolved. Do not implement cleanup-only behavior or a parallel transaction primitive.
+- Microsoft account persistence remains blocked until the SecretStore storage path, opaque payload format, and migration/rollback contract are confirmed. No plaintext fallback is permitted.
+- No Runtime source changes were made in this restore batch. This checkpoint is documentation-only and does not change `develop`, `main`, production, or Architect-owned files.
+- Next action: continue Runtime static QA and wait for explicit Architect contract answers before account migration or staged Java replacement implementation.
