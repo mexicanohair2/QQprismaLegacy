@@ -240,7 +240,7 @@ Result<DependencyPlan> DependencyPlanner::build(const DependencyPlanInput& input
         const auto compatibility = checkCompatibility(node, input);
         if (compatibility == Compatibility::Incompatible) {
             addDiagnostic(plan, DependencyPlanDiagnosticCode::IncompatibleArtifact, node.id, {},
-                          QStringLiteral("A selected dependency does not match the target Minecraft version or loader."));
+                          QStringLiteral("A dependency candidate does not match the target Minecraft version or loader."));
         } else if (compatibility == Compatibility::Unknown) {
             addDiagnostic(plan, DependencyPlanDiagnosticCode::UnknownCompatibility, node.id, {},
                           QStringLiteral("Minecraft version or loader compatibility metadata is unknown."));
