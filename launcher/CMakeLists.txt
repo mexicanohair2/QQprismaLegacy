@@ -69,6 +69,11 @@ set(CORE_SOURCES
     Result.h
     Handle.h
 
+    # Protected credential storage
+    security/SecretStore.h
+    security/WindowsDPAPISecretStore.h
+    security/WindowsDPAPISecretStore.cpp
+
     # RW lock protected map
     RWStorage.h
 
@@ -1243,6 +1248,10 @@ target_link_libraries(Launcher_logic
     # Required for WinRT
     $<$<STREQUAL:${CMAKE_SYSTEM_NAME},Windows>:WindowsApp>
 )
+
+if(WIN32)
+    target_link_libraries(Launcher_logic PRIVATE Crypt32)
+endif()
 
 # MinGW has three main methods of getting WinRT headers:
 # - Finding and using a pre-installed Windows SDK
