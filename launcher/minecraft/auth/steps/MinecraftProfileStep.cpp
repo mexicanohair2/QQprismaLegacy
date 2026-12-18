@@ -53,7 +53,7 @@ void MinecraftProfileStep::onRequestDone(QByteArray* response)
         } else {
             m_data->networkError = m_request->error();
             emit finished(AccountTaskState::STATE_OFFLINE,
-                          tr("Minecraft Java profile acquisition failed: %1").arg(m_request->errorString()));
+                          tr("Minecraft Java profile acquisition failed. Please try again."));
         }
         return;
     }
