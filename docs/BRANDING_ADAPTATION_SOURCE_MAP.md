@@ -147,3 +147,27 @@ Until these are supplied or officially created, use no fake endpoints or credent
 - Build/tests were not run because no build environment was provisioned in this session.
 
 **Next task:** obtain the unresolved QQPrisma identity decisions, then implement the central identity and metadata rebrand in a separate, reviewable change set.
+
+## 8. License and CI findings from follow-up inspection
+
+### 8.1 License boundaries
+
+- Root `LICENSE` contains GNU GPL version 3. This governs the project code under the repository's stated licensing, subject to file-specific notices and exceptions.
+- `program_info/LICENSE` explicitly states that it applies only to logos and branding in that directory and identifies CC BY-SA 4.0. Modified or derivative branding assets from this directory must be handled under the applicable attribution/share-alike requirements; do not assume the code license replaces this asset license.
+- The tree contains 216 paths under `launcher/resources/multimc/`, including legacy MultiMC UI icons. No dedicated license file was identified in that directory by the repository tree scan. Their precise provenance and license coverage remain unverified. Do not treat the `program_info/LICENSE` as covering these files and do not replace or redistribute them as original QQPrisma artwork without a separate rights review.
+- The `libraries/libnbtplusplus` submodule points to the PrismLauncher organization; `cmake/vcpkg` points to Microsoft's vcpkg repository. Their pinned commits and individual license inventories must be included in the dependency/SBOM pass.
+
+### 8.2 CI clarification
+
+The repository does contain workflow definitions, including `.github/workflows/build.yml`. The Build workflow is configured for pull requests and includes configure, build and CTest stages across Linux, Windows and macOS runners. However, the Actions API returned zero workflow runs at the time of this audit. Therefore:
+- CI definitions exist;
+- no executed run was available to verify;
+- this branch has not been built or tested by CI yet.
+
+## 9. Updated next actions
+
+1. Confirm official identity values and required app registrations.
+2. Perform a per-file rights review of `program_info/` and `launcher/resources/multimc/`.
+3. Inspect the complete generated-name/resource dependency chain before changing file names.
+4. Implement only the central product identity in a dedicated code change after blockers are resolved.
+5. Open a PR only when the implementation and its verification evidence are ready.
