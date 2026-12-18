@@ -55,3 +55,22 @@ Obtain independent review and Windows MSVC build/CTest evidence. Coordinate focu
 ## Checkpoint refresh commit
 
 This refresh was committed as `996279c67b28b061de9a2b8d97926c3790617afd`. Immediately before that documentation commit, the PR head was `be73c4fbf764bc1c23991d9459f313b2db17afff`; the commit above is now the branch head. The comparison remains 22 commits ahead / 0 behind, with the same nine changed paths. The Actions lookup for the new exact head returned zero workflow runs. A prior fetch_pr snapshot reported `mergeable: false`, but the direct GitHub PR REST endpoint subsequently reported `mergeable: true` and `mergeable_state: clean`. Prefer the direct endpoint's latest state; mergeability is recalculated by GitHub.
+
+
+## Independent static re-verification — 2026-12-18 22:05 UTC+03
+
+- PR source head checked: `c0bf3597c86ada01b8c6c672c6d0205ba8bbb625`; branch remains separate from `develop`.
+- Re-fetched `launcher/minecraft/auth/steps/MSAStep.cpp` from the PR branch and performed an independent static pattern check.
+- Re-fetched `launcher/minecraft/auth/steps/MSADeviceCodeStep.cpp` from the PR branch and performed an independent static pattern check.
+- Re-fetched `launcher/minecraft/auth/steps/XboxUserStep.cpp` from the PR branch and performed an independent static pattern check.
+- Re-fetched `launcher/minecraft/auth/steps/XboxAuthorizationStep.cpp` from the PR branch and performed an independent static pattern check.
+- Re-fetched `launcher/minecraft/auth/steps/LauncherLoginStep.cpp` from the PR branch and performed an independent static pattern check.
+- Re-fetched `launcher/minecraft/auth/steps/EntitlementsStep.cpp` from the PR branch and performed an independent static pattern check.
+- Re-fetched `launcher/minecraft/auth/steps/MinecraftProfileStep.cpp` from the PR branch and performed an independent static pattern check.
+- Re-fetched `launcher/minecraft/auth/Parsers.cpp` from the PR branch and performed an independent static pattern check.
+- OAuth branch: all eight files were checked for raw HTTP response debug output, provider-controlled error descriptions in log calls, and token-like debug output. No raw response/provider-description logging match was found. One broad token-keyword pattern matched ordinary user-facing authorization text in `XboxAuthorizationStep.cpp`; inspection confirmed it is a normal progress message and does not print a token or response payload.
+- OAuth branch: explicit `QOAuth2AuthorizationCodeFlow::PkceMethod::S256` call is present in `MSAStep.cpp`.
+- Java Checker branch: both process-environment dump patterns are absent from `JavaChecker.cpp`.
+- These are static source inspections only. No compiler, CMake, unit tests, CTest, live OAuth, or Windows execution was run. Independent QA remains `needs_review`.
+- Exact-head GitHub Actions lookup for this PR source SHA returned zero pull_request workflow runs.
+- No C++ source, shared API, CMake, `develop`, `main`, or production file was modified by this audit.
