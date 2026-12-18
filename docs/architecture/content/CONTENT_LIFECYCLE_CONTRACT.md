@@ -1,6 +1,6 @@
 # QQPrisma Content & Lifecycle Contract
 
-**Status:** engineering draft v0.1; pending Master and Runtime Engineer review  
+**Status:** engineering draft v0.2; Master contract review recorded and Runtime Engineer acknowledgement recorded on PR #4; shared contract remains Draft/unmerged  
 **Target branch:** feature/content-lifecycle-foundation  
 **Scope:** Minecraft Java Edition, Windows-first, Qt 6, existing Prism Launcher Core
 
@@ -10,7 +10,7 @@ This document defines the content and user-data lifecycle layer. It extends Pris
 
 Runtime owns instance identity, game version/loader profile, launch lifecycle, Java selection, and process management. Content services operate only on a Runtime-resolved InstanceId and a constrained instance filesystem capability. They must not discover or mutate runtime internals independently.
 
-The referenced docs/architecture/QQPRISMA_FUNCTIONAL_CONTRACT.md was not found on the audited develop branch. Runtime integration signatures are therefore proposals only and require agreement with Master and Runtime Engineer. No shared Runtime API is changed by this draft.
+The referenced docs/architecture/QQPRISMA_FUNCTIONAL_CONTRACT.md is present on the separate Draft PR #4 branch (contract v0.2) but is not yet merged into develop. Runtime integration signatures in this Content document remain proposals unless they match the actual shared headers and approved APIs. Runtime has acknowledged the ownership boundaries; that acknowledgement does not authorize Content to edit Runtime/shared files.
 
 ## 2. Existing implementation inventory
 
