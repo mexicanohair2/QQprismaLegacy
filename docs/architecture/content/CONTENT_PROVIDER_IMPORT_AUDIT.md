@@ -691,3 +691,57 @@ The update commit path calls recursive copy rather than move, and the success br
 ### Verification boundary
 
 All findings are based on source inspection on the stated `develop` baseline. No fault injection, filesystem mutation, Windows test, build or CTest was performed. Independent QA remains `needs_review`.
+
+## 21. Architect handoff — transactional managed-content update and recovery
+
+**Status:** implementation requirements derived from the source audit and shared contract; no transaction API or implementation is claimed.  
+**Related architecture:** PR #4, `docs/architecture/QQPRISMA_FUNCTIONAL_CONTRACT.md`, sections 7 and 9. Section 9 currently defines the Runtime/Java replacement direction; this section records the distinct Content/instance-update requirements.
+
+### 21.1 Content-specific constraints
+
+The existing provider update flow does not replace an entire instance in isolation. The live instance root also contains user-owned and unrelated state (for example worlds, saves, screenshots, resource packs, configuration and content not managed by the selected provider). A solution that swaps the entire instance directory using only the provider's partial staging tree would therefore risk deleting unrelated user data.
+
+The current staging tree is a provider-produced partial overlay. Provider cleanup also removes scheduled old files before the parent staged commit. The current recursive overlay can partially modify the live destination. The transaction boundary must therefore cover both:
+- installation/replacement of the provider-managed file set; and
+- deferred removal of obsolete provider-managed files.
+
+It must not claim ownership of or delete unrelated instance data.
+
+### 21.2 Required transaction semantics
+
+Architect should define one shared transaction contract, consumed by Content, with at least these semantics:
+
+1. **Immutable preflight plan:** identify the target instance/root, provider identity, staged additions/replacements, obsolete managed paths, expected hashes/sizes where available, and every destructive operation. Reject duplicate, escaping, absolute, traversal, symlink/reparse-point and case-collision paths before mutation.
+2. **Private same-volume staging:** download and extract only into a unique staging area beneath a validated root on the same volume as the target. Revalidate target identity and path containment immediately before commit.
+3. **Preserve user data:** do not replace the whole instance root with the provider's partial staging tree. Preserve files outside the explicitly managed operation set.
+4. **Preserve old managed files:** do not irreversibly delete obsolete/replaced files in provider `finishInstall()` before transaction commit. Keep backups or equivalent recoverable material until the new file set has been verified and the operation is durably complete.
+5. **Commit and rollback:** use strict same-volume rename/replace primitives where supported. If the operation spans multiple file replacements and cannot be one atomic filesystem action, journal each transition and guarantee deterministic rollback or an explicit recovery-required state. Do not silently fall back to recursive copy/delete and call it atomic.
+6. **Durable recovery:** persist a bounded, versioned journal before each destructive transition. On restart, reconcile incomplete operations using validated roots and recorded phases. Unknown, corrupt, stale or path-escaping records must fail closed; cleanup must never delete recovery-required material.
+7. **Cancellation:** permit cancellation during provider network/download/staging phases. Once the non-interruptible commit sequence starts, expose cancellation as unavailable until commit or rollback finishes.
+8. **Completion contract:** distinguish fully committed success, best-effort/partial success with structured warnings, ordinary failure with successful rollback, and recovery-required failure. A parent task must not report full success when requested destructive work remains incomplete.
+9. **Cleanup:** delete backups/staging only after durable commit verification or after recovery has proved the previous state intact. Apply the same policy to every configured instance root, not only the primary root.
+
+### 21.3 Architecture decision required before Content source edits
+
+Architect must map the requirements above to the existing Prism `InstanceStaging`, `InstanceList`, filesystem/path abstractions and the shared `OperationPlan`/`OperationJournal` contract. Publish:
+- exact public C++ API and typed result/error states;
+- journal schema, phase transitions and recovery ownership;
+- file ownership for shared transaction implementation and tests;
+- the narrow provider integration files that Content may edit;
+- the test seam and single owner for shared CMake/test registration.
+
+Content must not create a second journal, transaction coordinator, path policy or recovery worker. Until this API and provider-file window are approved, the four provider logging/removal files and shared `InstanceList`/`FileSystem` sources remain unmodified by Content.
+
+### 21.4 Required failure-injection evidence
+
+The coordinated tests should include:
+- failure during staging leaves the live instance unchanged;
+- replacement failure after the first managed file transition restores every old file or reports recovery-required while retaining all recovery material;
+- obsolete-file removal failure does not lose already-removed old files;
+- process interruption at every journal phase is recovered deterministically after restart;
+- unrelated user files, worlds and configuration remain byte-for-byte unchanged;
+- cancellation before commit cleans or records staging safely; cancellation during commit is rejected until a terminal safe state;
+- primary and additional configured instance roots are both recovered and cleaned safely;
+- corrupt, stale, path-escaping and mismatched-target journal records never trigger arbitrary deletion.
+
+**Verification boundary:** this is a design handoff based on static source inspection. No implementation, filesystem fault injection, update execution, build, CTest or Windows runtime test has been performed.
