@@ -146,3 +146,22 @@ A read-only review was completed against all eight PR #2 changed paths, with foc
 
 - `QQP-QA-001`: `needs_review`; findings delivered to PR #2. Next action belongs to the PR author: fix the two findings and add regression tests, then request another independent review with Windows and Linux CI evidence.
 - Architect must not edit PR #2 files concurrently with the PR author. No changes were made to PR #2 branch or `develop`.
+
+
+## 11. OAuth source review update
+
+Additional read-only inspection covered `MSAStep.cpp`, `MSADeviceCodeStep.cpp`, the root Qt dependency declaration and Qt NetworkAuth 6.8+ behavior.
+
+- QQPrisma requires Qt 6.8 or newer and links the `NetworkAuth` component.
+- `MSAStep.cpp` uses `QOAuth2AuthorizationCodeFlow` without explicitly setting PKCE.
+- Qt documents S256 as the default for this flow since Qt 6.8. Qt's implementation generates state, rejects missing/mismatched callback state, generates an S256 challenge and submits the corresponding verifier.
+- Therefore the authorization-code path has source-level PKCE/state protection through Qt defaults, but QQPrisma should set S256 explicitly to make the security requirement visible and regression-testable.
+- `MSADeviceCodeStep.cpp` is a separate device-code grant; PKCE is not its mechanism. Device-code polling/error handling remains to be reviewed.
+- No live OAuth flow was run; this is not runtime verification.
+
+References:
+- https://doc.qt.io/qt-6.8/qoauth2authorizationcodeflow.html
+- https://github.com/qt/qtnetworkauth/blob/dev/src/oauth/qoauth2authorizationcodeflow.cpp
+
+### Queue update
+- `QQP-SEC-002`: source review advanced. The authorization-code flow's inherited Qt PKCE/state behavior is confirmed at source level; explicit S256 configuration and device-code flow review remain assigned to Runtime Engineer.
