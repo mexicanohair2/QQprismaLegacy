@@ -383,3 +383,56 @@ PR #8: https://github.com/mexicanohair2/QQprisma/pull/8
 - No changes were made to develop, main, production data, Bedrock code or another repository.
 - No build, CTest, live OAuth, provider API, archive fuzz, Java runtime or Minecraft launch test was executed.
 - No permanent scheduler, worker service, independent QA daemon or autonomous execution without an active chat exists. Current durable state is this versioned checkpoint and GitHub PRs.
+
+
+## 16. Master API confirmation and next implementation handoff — 2026-12-18 17:26 UTC
+
+### DependencyPlanner — implementation gate satisfied
+
+Master inspected the live develop source and confirmed:
+
+- launcher/Result.h defines Result<T, E = QString> as std::expected<T, E> and includes <expected>.
+- Root CMakeLists.txt explicitly sets CMAKE_CXX_STANDARD 23 and CMAKE_CXX_STANDARD_REQUIRED true.
+- ModPlatform::Dependency, DependencyType, ResourceProvider and IndexedVersion are existing value types in launcher/modplatform/ModIndex.h.
+- ResourceAPI already exposes DependencySearchArgs and getDependencyVersion(); no second provider network client is needed.
+- Existing GetModDependenciesTask remains an asynchronous UI-oriented fetch task; the new planner is a separate pure graph/planning layer.
+- tests/CMakeLists.txt uses the *_test.cpp naming convention and TEST_SOURCES registration.
+
+The shared contract was extended with section 8, including concrete C++ data types, signatures, graph semantics, deterministic ordering, compatibility behavior, budget rules, diagnostics and fixture test matrix.
+
+**Master approves the first Content implementation window in exactly five new files:**
+
+1. launcher/modplatform/DependencyPlan.h
+2. launcher/modplatform/DependencyPlan.cpp
+3. launcher/modplatform/DependencyPlanner.h
+4. launcher/modplatform/DependencyPlanner.cpp
+5. tests/DependencyPlanner_test.cpp
+
+All five paths were checked against the current Content branch tree at 2d654b48905d7f83852804aef13186956cbe4011 and were absent. The Content proposal's tests/tst_DependencyPlanner.cpp was corrected to tests/DependencyPlanner_test.cpp to match the repository harness.
+
+Content may implement these five new files on its isolated branch. Architect retains launcher/CMakeLists.txt source registration, tests/CMakeLists.txt test registration, shared headers/types, PathPolicy/ArchivePolicy and OperationPlan/OperationJournal/transaction infrastructure. Any required edit outside the five new files must be raised for ownership coordination before editing. This is API/file-ownership approval only; no implementation, build, tests or merge is claimed.
+
+Comments recording the handoff were posted to PR #4 and PR #5 (comment IDs 7848138508 and 7848139226).
+
+### C++20 vs C++23 — source evidence
+
+The conflict is now confirmed beyond the root CMake setting:
+
+- Root CMakeLists.txt sets CMAKE_CXX_STANDARD 23.
+- launcher/Result.h includes <expected> and aliases Result<T> to std::expected<T, E>, which is a C++23 standard-library facility.
+- The current shared Content contract and source APIs use this Result alias.
+
+Therefore, the checked source tree is currently C++23-dependent. A C++20 downgrade is not a harmless CMake edit; it would require replacing/backporting the Result abstraction and auditing every use across the fork. Keep C++23 as the verified build baseline until the project owner explicitly decides whether the product passport should be updated or a broader C++20 port is required. No CMake standard change was made.
+
+### Live workstream state at handoff
+
+- PR #4 architecture branch was advanced with the contract addendum; re-fetch its live head and compare before relying on any stored SHA.
+- PR #5 Content branch is 9 commits ahead / 0 behind. Content acknowledgement is verified; Master COMMENT review 6414979245 is recorded. PR body still says 6 commits ahead and the contract header still says pending Master review; Content was asked to correct both. Runtime acknowledgement remains outstanding.
+- PR #8 OAuth redaction branch is 18 commits ahead / 0 behind at head 8fb3c6973293cbf5c8a2b3076815158462cb43e0. Its source diff has eight files and the checkpoint/PR body now lists all nine paths. Three static COMMENT reviews are recorded; no build/CTest/OAuth integration evidence.
+- PR #9 Java checker environment-log redaction branch is 2 commits ahead / 0 behind at head 1cfb20e62fc3335002d13f1dc1a76871b4a7be9a. Static COMMENT review 6414973759 is recorded; no build/CTest/Windows runtime evidence.
+- PR #2 Instance DNA still has both previously reported source defects and no added regression tests.
+- GitHub Actions still returns zero workflow runs. No local Windows/Qt runner or workflow-dispatch action is available.
+
+### Immediate next action
+
+Content can begin the five-file DependencyPlanner implementation now. Runtime still needs to acknowledge contract v0.2 and declare exact account/authentication file ownership before QQP-SEC-001 implementation. Architect will review new Content files and handle CMake/test registration after the implementation arrives. Continue to keep all PRs Draft and do not merge without explicit user approval.
