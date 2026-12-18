@@ -734,3 +734,29 @@ Keep PR #1 Draft. Do not merge, change `develop`, trigger production deployment,
 
 - No task queue, scheduler, persistent worker, or always-on coordinator exists in this project. The checkpoint and PR remain the current persistent task record.
 - PR #1 remains Draft. Do not merge or modify `develop` without explicit approval.
+
+
+## Orchestrator restoration — 2026-12-18 (follow-up verification)
+
+### Live GitHub state
+- Repository: `mexicanohair2/QQprisma`; project: QQPrisma native Bedrock integration.
+- Working branch `feature/qqprisma-native-bedrock` HEAD and PR #1 head: `09ed2af91a26cbb7c40a3991874a1c0d04182689`.
+- Base `develop` HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- PR #1 remains open, Draft, unmerged. Direct REST metadata reports `mergeable: true`, `mergeable_state: clean`.
+- Compare: 23 commits ahead, 0 behind; six changed paths remain unchanged.
+- No changes were made to `develop`.
+
+### CI workflow clarification
+- The file `.github/workflows/build.yml` is present in the working branch (blob `48785b082757bf0ef8217f56df8d873d603cfcb2`).
+- Its content was compared with the upstream PrismLauncher/PrismLauncher `develop` workflow; the fetched content matched. It declares `pull_request`, `merge_group`, `workflow_call`, and `workflow_dispatch`; the build job configures CMake, builds, and runs CTest.
+- The GitHub Actions workflow metadata endpoint for `build.yml` returns HTTP 404 through the connected API, while the repository-level Actions runs endpoint returns zero runs. The cause remains unknown; this does not prove that the workflow file is absent or that Actions are disabled.
+- No workflow-dispatch action is exposed by the connected GitHub toolset. No CI run was started. CI remains unexecuted.
+
+### Source review and active blockers
+- Re-read the read-only PowerShell diagnostic, the platform-neutral service header, the CMake test registration, and the checkpoint.
+- Static review found no basis to invent a Minecraft package family or AUMID. The diagnostic script still requires execution on a real Windows machine with Minecraft for Windows installed.
+- No PowerShell runtime, CMake configure, compilation, link, Qt test, Windows discovery, or activation was run.
+- Windows identity evidence remains P1 blocked; CI/build evidence remains P1 blocked; Windows adapter and edition UI remain queued behind those prerequisites.
+- Independent QA remains `needs_review`.
+- No task queue, scheduler, persistent worker, or always-on coordinator exists in this project. Do not claim otherwise.
+- PR #1 remains Draft. No merge or `develop` modification was performed.
