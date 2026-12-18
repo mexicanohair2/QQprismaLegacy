@@ -122,3 +122,15 @@ The unsupported-metadata update path now passes the exact validated executable p
 - Architect owns tests/CMakeLists.txt registration under the shared contract. No shared CMake file was modified.
 - Runtime test proposal: inject a small download-task factory and metadata candidate provider (or extract a pure fallback decision/state helper), then test failed candidate cleanup, retry while parent remains Running, abort cleanup, exhaustion, and preservation of an existing executable on Unknown metadata.
 
+
+## Final session audit snapshot (2026-12-18)
+
+- Source implementation commit: 272f220500a92c7fb221fe47cfbd958ac2b21dca.
+- Checkpoint update commit before this snapshot: 203f15006638b09212f063caa60991f4ee77440a.
+- PR #10 current HEAD at this snapshot: 203f15006638b09212f063caa60991f4ee77440a; Draft=true; merged=false; mergeable=false.
+- Compare against develop: 14 ahead / 0 behind; exactly two changed files: AutoInstallJava.cpp and this checkpoint.
+- The repository contains .github/workflows/build.yml with a pull_request trigger and a Windows MSVC/MinGW build matrix. The exact PR head currently has zero workflow runs. This indicates missing execution evidence, not proof that the workflow is disabled.
+- PR #10 review history currently contains one COMMENTED review by the repository owner, not an independent approval.
+- Source verification confirms Unknown metadata preserves only an existing executable at the exact candidate path; otherwise it retries the next compatible major. Child task failure removes the incomplete candidate before retry.
+- The Qt regression test remains blocked on a narrow injectable seam/refactor and Architect-owned shared test registration. No detached, unregistered test was added.
+- No merge, production change, shared CMake edit, build, CTest, or live runtime test was performed.
