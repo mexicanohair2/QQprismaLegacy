@@ -87,7 +87,7 @@ class CustomOAuthOobReplyHandler : public QOAuthOobReplyHandler {
     void networkReplyFinished(QNetworkReply* reply) override
     {
         if (reply->error() != QNetworkReply::NoError) {
-            qWarning() << "OAuth2 request failed:" << reply->readAll();
+            qWarning() << "Microsoft OAuth request failed; response body omitted.";
         }
 
         QOAuthOobReplyHandler::networkReplyFinished(reply);
@@ -104,7 +104,7 @@ class LoggingOAuthHttpServerReplyHandler final : public QOAuthHttpServerReplyHan
     void networkReplyFinished(QNetworkReply* reply) override
     {
         if (reply->error() != QNetworkReply::NoError) {
-            qWarning() << "OAuth2 request failed:" << reply->readAll();
+            qWarning() << "Microsoft OAuth request failed; response body omitted.";
         }
 
         QOAuthHttpServerReplyHandler::networkReplyFinished(reply);
@@ -165,9 +165,10 @@ MSAStep::MSAStep(AccountData* data, bool silent) : AuthStep(data), m_silent(sile
         emit finished(state, message);
     });
     connect(&m_oauth2, &QOAuth2AuthorizationCodeFlow::error, this,
-            [this](const QString& error, const QString& errorDescription, const QUrl& uri) {
-                qWarning() << "Failed to login because" << error << errorDescription;
-                emit finished(AccountTaskState::STATE_FAILED_HARD, errorDescription);
+            [this](const QString&, const QString&, const QUrl&) {
+                const auto message = tr("Microsoft authentication failed. Please try again.");
+                qWarning() << message;
+                emit finished(AccountTaskState::STATE_FAILED_HARD, message);
             });
 
     connect(&m_oauth2, &QOAuth2AuthorizationCodeFlow::extraTokensChanged, this,
