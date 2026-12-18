@@ -9,6 +9,9 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
+#ifdef Q_OS_WIN
+#include <QProcess>
+#endif
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -237,6 +240,41 @@ private slots:
 
         QVERIFY(result.has_value());
         QCOMPARE(result->artifacts.size(), 1);
+        QVERIFY(std::any_of(result->warnings.cbegin(), result->warnings.cend(), [](const auto& warning) {
+            return warning.code == QStringLiteral("filesystem-link-omitted");
+        }));
+    }
+
+#else
+    void omitsWindowsDirectoryJunctionsAndRecordsWarning()
+    {
+        QTemporaryDir root;
+        QTemporaryDir outside;
+        QVERIFY(root.isValid());
+        QVERIFY(outside.isValid());
+        QVERIFY(writeFile(root.filePath("minecraft/mods/real.jar"), "real"));
+        QVERIFY(writeFile(outside.filePath("linked/secret.jar"), "outside"));
+
+        const QString junctionPath = root.filePath("minecraft/mods/linked");
+        const QString targetPath = outside.filePath("linked");
+        QProcess process;
+        const QString command = QStringLiteral("mklink /J \\"%1\\" \\"%2\\"")
+                                    .arg(junctionPath, targetPath);
+        process.start(QStringLiteral("cmd.exe"), { QStringLiteral("/C"), command });
+        QVERIFY2(process.waitForStarted(), qPrintable(process.errorString()));
+        QVERIFY2(process.waitForFinished(), qPrintable(process.errorString()));
+        QVERIFY2(process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0,
+                 qPrintable(QString::fromLocal8Bit(process.readAllStandardError())
+                            + QString::fromLocal8Bit(process.readAllStandardOutput())));
+
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("minecraft/mods") },
+        });
+        const auto result = QQSystems::createInstanceDNAManifest(request);
+
+        QVERIFY(result.has_value());
+        QCOMPARE(result->artifacts.size(), 1);
+        QCOMPARE(result->artifacts.first().relativePath, QStringLiteral("minecraft/mods/real.jar"));
         QVERIFY(std::any_of(result->warnings.cbegin(), result->warnings.cend(), [](const auto& warning) {
             return warning.code == QStringLiteral("filesystem-link-omitted");
         }));
