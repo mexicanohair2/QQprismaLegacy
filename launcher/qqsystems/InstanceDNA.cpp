@@ -3,6 +3,7 @@
 #include "InstanceDNA.h"
 
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
