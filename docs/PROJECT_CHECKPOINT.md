@@ -232,3 +232,75 @@ Run CMake configure/build and the focused Qt test target on a real build host or
 3. Add Windows junction/reparse-point runtime coverage and a task-runner integration test.
 4. Re-review the resulting commit and update PR #2 status. Keep it Draft and do not merge without explicit user approval.
 5. Continue the source audit backlog in PR #3 separately; exact 16x Launcher repository remains unidentified.
+
+
+## Orchestrator restore + Instance DNA P1 remediation — 2026-12-18 (authoritative latest checkpoint)
+
+### Project passport
+- Project: QQPrisma.
+- Repository: `mexicanohair2/QQprisma`.
+- Base/development branch: `develop`.
+- Active workstream: QQ Systems / Instance DNA.
+- Mission: Prism-based Minecraft Java Edition launcher.
+- Scope restriction: Bedrock is not part of this workstream. No Bedrock source, branch, or PR was modified.
+- No other QQ repository was accessed.
+
+### Restore findings and correction of stale checkpoint data
+- Live `develop` HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Live QQ Systems branch: `feature/qqprisma-system-features`.
+- Before this remediation, live QQ Systems branch HEAD was `f40b1ef322d2e28469c8cb52b6bc9019fe876933` (60 commits ahead, 0 behind `develop`).
+- The previous checkpoint section incorrectly recorded `f72edbca3de1e0f7e1aa1e7784336c7d8cb5bc30` as latest branch HEAD and incorrectly described the branch as 59 commits ahead. The branch/PR live metadata takes precedence over that stale entry.
+- PR #2 is open, Draft, unmerged. Its head tracks the QQ Systems branch. No merge was performed.
+- PR #3 is open, Draft, unmerged, and remains the source/security audit workstream.
+- PR #1 is the separate Bedrock workstream and remains untouched.
+- No GitHub Actions workflow runs or commit status checks were returned for the reviewed PR #2 commits. A missing workflow run is not a passing CI result.
+
+### Task executed: QQSYS-001 / P1 category-to-directory enforcement
+Problem: public `InstanceDNARequest.artifactRoots` allowed a caller to label an arbitrary in-instance directory (for example `config/`) as Mods. Canonical containment alone did not enforce category identity.
+
+Implementation committed on `feature/qqprisma-system-features`:
+- Added service-side derivation of the approved path for each artifact category.
+- `JarMods` is bound to `instanceRoot/jarmods`.
+- Mods, resource packs, shader packs and texture packs are bound to Prism's active game root, applying the same `minecraft` versus `.minecraft` selection rule as `MinecraftInstance::gameRoot()`.
+- Rejects roots that do not exactly match the approved Prism directory before scanning.
+- Rejects duplicate category entries.
+- Preserved existing canonical containment and symlink/reparse-point checks.
+- Updated the public API comment to describe service-enforced category mapping.
+
+### Files changed
+- `launcher/qqsystems/InstanceDNA.cpp`
+- `launcher/qqsystems/InstanceDNA.h`
+- `tests/InstanceDNA_test.cpp`
+- `docs/INSTANCE_DNA_QA_REVIEW.md`
+- `docs/PROJECT_CHECKPOINT.md`
+
+### Regression coverage authored
+- `rejectsCategoryRelabelingOfConfigDirectory()`
+- `acceptsPrismDotMinecraftGameRootWhenItIsActive()`
+- Existing fixtures now use Prism's `minecraft/mods` game-root layout.
+- Updated deterministic relative-path expectations accordingly.
+- The Qt test file currently contains 18 test slots. These tests are authored, not executed.
+
+### Current source review
+- Compared the derived paths against current `develop` implementations of `MinecraftInstance::gameRoot()`, `jarModsDir()`, `modsRoot()`, `resourcePacksDir()`, `shaderPacksDir()`, and `texturePacksDir()`.
+- Re-read the modified source and test files from GitHub after commit.
+- Static review indicates the previously identified P1 category/root confusion is addressed.
+- QA report updated to state that the P1 is addressed in source but remains pending execution.
+
+### Verification
+- GitHub repository/branch/PR restore: completed.
+- Static code review and Prism accessor cross-check: completed.
+- Test source and CMake registration: verified.
+- CMake configure/build: not run (no build host exposed in this session).
+- Qt test execution: not run.
+- Windows junction/reparse-point runtime validation: not run.
+- GitHub Actions workflow runs: none returned.
+- Independent dynamic QA: `needs_review`.
+- No changes to `develop`, production, secrets, or Bedrock workstream.
+
+### Next task
+1. Obtain a real Windows build/CI environment and run CMake configure/build plus the focused `InstanceDNA` Qt tests.
+2. Add/execute Windows junction and directory reparse-point runtime coverage.
+3. Exercise `InstanceDNATask` through Prism's real task runner, not only direct synchronous `start()`.
+4. Re-run independent QA against the then-current PR head.
+5. Keep PR #2 Draft and unmerged until these checks pass and the user explicitly authorizes any merge.
