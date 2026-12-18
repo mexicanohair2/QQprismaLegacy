@@ -1,6 +1,6 @@
 # QQPrisma Functional Contract
 
-**Version:** 0.1 (proposed architecture baseline; not yet implemented as a code API)  
+**Version:** 0.2 (Master-approved architecture direction; implementation pending)  
 **Date:** 2026-12-18  
 **Repository:** mexicanohair2/QQprisma  
 **Base:** develop at ca9f06ffbd768a261913b4b8791a84550c901584  
@@ -384,7 +384,7 @@ A public API change requires:
 
 ---
 
-**Contract state:** proposed architecture baseline. It becomes implementation authority after the architect and both engineers acknowledge it; it does not assert that any new API has been implemented.
+**Contract state:** Master-approved architecture direction. It becomes shared implementation authority after Runtime and Content engineers acknowledge the ownership boundaries. No new API or implementation is claimed to exist until code and tests are merged.
 
 
 ## 16. P0 Microsoft secret persistence — source map and implementation proposal
@@ -404,7 +404,7 @@ Atomic file replacement is not encryption. The current implementation therefore 
 | Windows Credential Manager generic credentials | OS-managed current-user credential set through `CredWriteW/CredReadW/CredDeleteW` | Generic credential blob is limited to 5 × 512 bytes (2560 bytes). Requires explicit size handling and careful per-field namespacing. | Viable, but token sizes must be measured and rejected safely above the limit. |
 | DPAPI `CryptProtectData` / `CryptUnprotectData` | OS-managed encryption tied by default to the current user credentials; includes a keyed integrity check. | User-profile/computer dependency; data loss may occur after certain administrative password resets. Must not use `CRYPTPROTECT_LOCAL_MACHINE` for user tokens. | Preferred candidate for an encrypted per-account secret blob because it avoids the 2560-byte generic-credential limit. Requires explicit Windows CI and migration tests. |
 
-### Proposed boundary (not yet implemented or approved as a public API)
+### Approved shared boundary (architecture decision; implementation pending)
 
 - `SecretStore` is the only persistence boundary allowed to handle access/refresh tokens.
 - Store records are keyed by a generated, persistent random account UUID (`secretRef`), not display name, profile name, raw profile ID or an arbitrary filesystem path.
@@ -445,7 +445,49 @@ References:
 - Microsoft `CREDENTIALW` / generic credential blob limit: https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw
 - Microsoft `CredWriteW`: https://learn.microsoft.com/en-us/windows/win32/api/wincred/nf-wincred-credwritew
 
-**Decision state:** DPAPI CurrentUser per-account record is the preferred design candidate, not an implemented feature. Runtime/architect review and Windows test evidence are required before calling it approved.
+**Master architecture decision (2026-12-18): APPROVED FOR IMPLEMENTATION.** Use DPAPI CurrentUser for the Windows adapter. Credential Manager generic credentials are not selected because the 2560-byte blob ceiling is an avoidable constraint for the complete token bundle. This is an architectural decision, not an implementation or security-test result.
+
+### Concrete interface and record contract
+
+The shared API is platform-neutral; the Windows implementation is WindowsDPAPISecretStore. Keep it narrow and map it to the repository's existing Result<T> / std::expected convention after checking the actual shared result type:
+
+- write(secretRef, payload) — create or atomically replace one complete secret bundle. A partial token-field update is forbidden.
+- read(secretRef) — return the complete bundle or a typed failure; never synthesize an empty/default account on failure.
+- remove(secretRef) — delete the protected record and report failure; account removal/logout must not silently ignore an orphaned secret.
+- contains(secretRef) may be provided only if the existing account-load flow needs it; do not add redundant operations.
+
+secretRef is a generated random UUID persisted as non-secret account metadata. Validate its exact UUID representation before deriving a record filename; never derive paths from display names, Microsoft IDs, provider values or arbitrary caller paths.
+
+Windows record rules:
+1. Serialize the complete token bundle in memory, including access token, refresh token, expiry and any token fields required to preserve refresh behavior. Do not copy tokens into a second generic settings model.
+2. Protect the payload with CryptProtectData using current-user scope, CRYPTPROTECT_UI_FORBIDDEN, and without CRYPTPROTECT_LOCAL_MACHINE.
+3. Persist only a versioned envelope and DPAPI ciphertext under the application-owned configuration/data directory. Use QSaveFile or an equivalent atomic replacement for ciphertext writes.
+4. On read, validate envelope version and bounds before CryptUnprotectData; reject truncated, corrupt, unsupported-version and wrong-user records with typed errors. Do not fall back to plaintext.
+5. Keep DPAPI buffers and plaintext payloads short-lived; zero memory on a best-effort basis after use. Never put payload bytes, tokens or sensitive OS error details into logs.
+6. Unsupported platforms must return an explicit Unavailable failure for persistent secret operations until a separately reviewed platform adapter exists. A test fake is permitted only in tests.
+
+Required error distinctions: Unavailable, AccessDenied, NotFound, CorruptRecord, UnsupportedVersion, TooLarge, CryptoFailure, and StorageFailure. User-facing messages must be safe and actionable; detailed diagnostics must not include secret bytes.
+
+### Migration and compatibility gate
+
+- Keep reading legacy account JSON only to detect the presence of legacy token fields and support a controlled migration/re-authentication path.
+- Never write newly refreshed or newly acquired tokens to legacy JSON, including when DPAPI is unavailable.
+- Before replacing the legacy account list, write the complete protected record, read it back, compare the recovered bundle in memory, then atomically write account JSON containing only secretRef and non-secret account metadata.
+- If any protected write/read-back or JSON commit fails, preserve the original recoverable account file and return a migration-required/actionable state. Do not delete the legacy file or silently discard the only recoverable credentials.
+- Migration must be idempotent and interruption-tested. After success, re-read accounts.json and assert that no access-token, refresh-token or token-extra values remain.
+- Account logout/removal must attempt protected-record deletion and surface failure. Do not report complete secret cleanup if deletion failed.
+- Protected records must be excluded from generic backup, export, diagnostics and Instance DNA capture.
+
+### File ownership for QQP-SEC-001
+
+- Architect owns the shared SecretStore interface, typed error contract, Windows DPAPI adapter design, and shared test/CMake coordination.
+- Runtime Engineer owns account persistence/authentication integration, legacy migration orchestration, refresh/logout behavior and account-specific tests.
+- Runtime Engineer must declare the exact integration files before coding. The Architect will not concurrently edit Runtime-owned account files.
+- No shared CMake or shared test-registration file may be edited until the Architect assigns a single owner and approves the combined patch.
+
+### Approval boundary
+
+The architecture and DPAPI selection are approved by Master. Runtime and Content engineers must acknowledge the updated contract and their file ownership before treating the whole document as a shared implementation authority. Windows MSVC/MinGW tests, migration tests and independent QA remain mandatory. No merge approval is implied.
 
 
 ### OAuth authorization-code flow — additional source verification
