@@ -449,3 +449,17 @@ These values originate in pack/provider metadata. The source inspection does not
 - `launcher/modplatform/flame/FlameInstanceCreationTask.cpp` around download scheduling.
 
 **Verification limits:** no actual signed URL, network request, log capture test, build or Windows runtime test was performed. No provider source was changed in this audit pass.
+
+## 15. DependencyPlanner OPTIONAL compatibility regression checkpoint
+
+**Updated:** 2026-12-18  
+**Implementation branch:** `feature/content-lifecycle-foundation`
+
+The shared contract clarification in PR #4 section 8.4.5 is now reflected in regression coverage: every deliberately supplied candidate node must pass compatibility preflight, including nodes referenced only by OPTIONAL edges. OPTIONAL edges remain suggestions and do not add their target nodes to the automatic `installOrder`.
+
+Two tests were added to `tests/DependencyPlanner_test.cpp`:
+
+- `optionalIncompatibleCandidateBlocksPreflight`: an OPTIONAL candidate with an explicit Minecraft-version mismatch produces a blocking `IncompatibleArtifact` diagnostic; the optional edge remains represented and the candidate is not installed.
+- `optionalUnknownCompatibilityBlocksPreflight`: an OPTIONAL candidate with missing Minecraft-version metadata produces a blocking `UnknownCompatibility` diagnostic; the optional edge remains represented and the candidate is not installed.
+
+The test source now contains 28 Qt test slots. These additions are source-level only. The project C++/Qt test executable, CTest, Windows build/runtime and CI have not been run. Architect still owns CMake/test registration. PR #5 remains Draft and requires independent review.
