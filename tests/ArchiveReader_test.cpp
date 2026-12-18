@@ -42,7 +42,9 @@ bool writeFixture(const QString& path, const QByteArray& bytes)
 {
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly)) return false;
-    return file.write(bytes) == bytes.size() && file.close();
+    if (file.write(bytes) != bytes.size()) return false;
+    file.close();
+    return true;
 }
 } // namespace
 
