@@ -74,3 +74,12 @@ This refresh was committed as `996279c67b28b061de9a2b8d97926c3790617afd`. Immedi
 - These are static source inspections only. No compiler, CMake, unit tests, CTest, live OAuth, or Windows execution was run. Independent QA remains `needs_review`.
 - Exact-head GitHub Actions lookup for this PR source SHA returned zero pull_request workflow runs.
 - No C++ source, shared API, CMake, `develop`, `main`, or production file was modified by this audit.
+
+
+## Independent Runtime static re-check — 2026-12-18 22:20 UTC+03
+
+- Re-fetched all eight changed authentication source files from this branch: MSAStep.cpp, MSADeviceCodeStep.cpp, XboxUserStep.cpp, XboxAuthorizationStep.cpp, LauncherLoginStep.cpp, EntitlementsStep.cpp, MinecraftProfileStep.cpp, and Parsers.cpp.
+- Pattern checks found no raw HTTP response debug output, provider error-description/errorString logging, or direct access/refresh/ID-token debug output in the inspected source files.
+- Reconfirmed explicit PKCE S256 configuration in MSAStep.cpp.
+- Current branch head: `5dae916099826979de548e97a5cc36065827a04d`; compare remains 25 ahead / 0 behind. Exact-head pull_request Actions lookup returned zero workflow runs.
+- Static inspection only. No compiler, CMake, unit tests, CTest, live OAuth, callback/state, or Windows execution. Independent platform QA remains pending; keep Draft.
