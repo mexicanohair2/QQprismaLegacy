@@ -491,3 +491,58 @@ This entry supersedes all earlier remote-state values in this document.
 
 ### Safety boundary
 Do not guess or hardcode the Minecraft AUMID/package family. Do not launch arbitrary executables, alter Store/Xbox registration, download packages, bypass licensing/authentication, or access/modify game saves. Keep PR #1 Draft. Do not merge or modify `develop` without explicit approval.
+
+
+## Session restoration — 2026-12-18 (orchestrator v2)
+
+This entry supersedes all earlier remote-state values above. It was checked against GitHub immediately before this commit.
+
+### Project passport
+- Project: QQPrisma — native Bedrock integration into the existing Prism-derived launcher.
+- Repository: `mexicanohair2/QQPrisma`.
+- Stack: C++ / Qt 6 / CMake; Windows-first Bedrock detection and app activation.
+- Working branch: `feature/qqprisma-native-bedrock`.
+- Base branch: `develop`.
+- Mission: keep the existing Java workflow intact and add an independent Bedrock detection/activation path inside the same launcher UI.
+- Restrictions: no external launcher, no Java-instance masquerade, no guessed AUMID/package identity, no Store/Xbox/licensing bypass, no game-data modification, no merge or develop changes without approval.
+- Environment: GitHub repository read/write API is available. This session has no checked-out working tree, CMake toolchain, Qt runtime, or Windows runtime.
+
+### Verified GitHub state
+- Working branch HEAD before this checkpoint update: `559b54f35c58b8a729f011b90df52ca45b5f2a87`.
+- Its parent is `94cf032fbac5dddd53768c8f27bc112bb2a7f391`.
+- `develop` HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Compare: 17 commits ahead, 0 behind; merge base is `develop`.
+- Changed paths relative to `develop`: `docs/QQPRISMA_NATIVE_BEDROCK.md`, `launcher/CMakeLists.txt`, `launcher/bedrock/BedrockLauncherService.h`, `tests/BedrockLauncherService_test.cpp`, `tests/CMakeLists.txt`, `tools/bedrock/Inspect-MinecraftForWindows.ps1`.
+- PR #1 remains open, Draft, unmerged, and targets `develop`: https://github.com/mexicanohair2/QQPrisma/pull/1
+- GitHub PR metadata reports head `559b54f35c58b8a729f011b90df52ca45b5f2a87`.
+- Actions workflow run listing returned zero runs; commit status is pending with zero status entries. CI is unexecuted, not passed or failed.
+- No `CHECKPOINT.md` exists at the branch root; this document is the existing checkpoint and is being continued rather than creating duplicate state.
+- `develop` was not modified.
+
+### Additional source review
+- `launcher/DesktopServices.h/.cpp` was re-read. Its Windows-specific code uses C++/WinRT COM helpers for creating `IShellLink`; it does not currently implement AppsFolder enumeration or application activation.
+- `launcher/CMakeLists.txt` already contains Windows-specific build/link configuration, including `WindowsApp`, and Windows compile definitions. This is useful infrastructure but does not prove a proposed Shell COM implementation compiles.
+- `tests/CMakeLists.txt` confirms the contract test is included in the existing Qt test executable and CTest registration pattern.
+- `.github/workflows/build.yml` contains `pull_request` and `workflow_dispatch` triggers and Windows build matrix jobs. No run exists for this branch HEAD.
+- Windows package action uses the regular CMake install/package flow; no MSIX packaging step was found. Do not assume package identity or `packageQuery` capability.
+- The diagnostic PowerShell script remains read-only by source inspection and current-user scoped. It has not been run on Windows.
+
+### Implementation state
+- Present: platform-neutral `BedrockLauncherService` contract, fake Qt contract test, CMake registrations, read-only Windows AppsFolder/AUMID diagnostic script, architecture documentation.
+- Absent: concrete Windows detection adapter, verified Minecraft package/AUMID match, app activation implementation, Bedrock view/model, Java/Bedrock edition selector.
+- Tests: source registered; no CMake configure, compilation, linking, Qt test execution, PowerShell execution, or Windows runtime test has been performed.
+- Independent QA: `needs_review`.
+
+### Active queue
+1. **P1 — Obtain target-machine identity evidence.** Run `tools/bedrock/Inspect-MinecraftForWindows.ps1` on Windows with Minecraft for Windows installed. Capture only the Minecraft-related output. This remains a hard dependency for stable identity matching.
+2. **P1 — Obtain CI evidence.** Trigger the existing Build workflow from GitHub Actions UI or wait for an available PR run; inspect Windows build and CTest jobs. The connected GitHub integration has no workflow-dispatch action, so this session cannot trigger it.
+3. **P2 — Implement native Windows adapter.** Start only after package/AUMID evidence is available. Keep detection and activation behind `BedrockLauncherService`; distinguish NotInstalled from Unknown/ActivationFailed.
+4. **P2 — Add Bedrock presentation and edition navigation.** After service behavior is testable; preserve the current Java model, selected-instance state, and Java launch route.
+
+### Tools and autonomy
+- GitHub connector read/write is available for this repository.
+- No Windows runtime, local build environment, workflow-dispatch action, or independent QA worker is available in this session.
+- No persistent task queue, coordinator, scheduler, or always-on worker exists in QQPrisma. None was created: adding generic orchestration infrastructure is outside the current Bedrock integration's immediate scope and would distract from the product milestone.
+
+### Safety and release boundary
+Keep PR #1 Draft. Do not merge, change `develop`, trigger production deployment, guess Minecraft identity, launch arbitrary executables, alter Store/Xbox state, or touch Bedrock user data.
