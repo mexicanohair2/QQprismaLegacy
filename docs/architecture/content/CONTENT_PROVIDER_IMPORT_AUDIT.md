@@ -519,3 +519,28 @@ A third pass across ATLauncher, Technic/Solder, Modrinth and Flame found further
 **Ownership gate:** these findings touch existing provider source files outside the approved five-file DependencyPlanner window. The existing request for Architect/Master approval to remediate the four files listed in the latest PR #4/#5 handoff remains unanswered in the inspected discussion. No provider source was edited. This section is documentation-only and does not expand Content's source ownership.
 
 **Verification boundary:** the listed source statements were fetched from the pinned `develop` baseline and checked in context. No live provider responses, signed URLs or real credentials were observed. No tests, build, CTest or Windows runtime verification was run. Independent QA remains `needs_review`.
+
+
+## 18. Fourth-pass provider response diagnostics inventory
+
+**Baseline:** `develop` at `ca9f06ffbd768a261913b4b8791a84550c901584`.  
+**Scope:** static inspection of remaining provider adapter call paths. This inventory does not imply that every logged value contains a credential; it identifies response material that should not be emitted wholesale under the shared diagnostics contract.
+
+| File | Source locations | Observed behavior |
+|---|---:|---|
+| `launcher/modplatform/EnsureMetadataTask.cpp` | 241–242, 315–316, 364–365, 464–465 | Logs complete Modrinth/Flame API response byte arrays after parse failures. |
+| `launcher/modplatform/EnsureMetadataTask.cpp` | 263–264, 374–375, 406–407, 472–493 | Logs parsed response objects/entry arrays when nested metadata parsing fails. These are provider response-derived documents, not safe error summaries. |
+| `launcher/modplatform/ResourceAPI.cpp` | 33–34, 106–107 | Logs complete response byte arrays for project-version and dependency-version parse failures. |
+| `launcher/modplatform/flame/FileResolvingTask.cpp` | 142–143, 205–206 | Logs complete Modrinth/CurseForge response byte arrays after parsing failures. |
+| `launcher/modplatform/flame/FileResolvingTask.cpp` | 163–164, 243–244 | Logs parsed response-derived entries/documents when an alternative/file record fails validation. |
+| `launcher/modplatform/flame/FlameCheckUpdate.cpp` | 77–78, 158–159 | Logs complete CurseForge response byte arrays after update/project parsing failures. |
+| `launcher/modplatform/flame/FlameCheckUpdate.cpp` | 182–183 | Logs a parsed response document when a nested resource parse fails. |
+| `launcher/modplatform/modrinth/ModrinthCheckUpdate.cpp` | 131–132 | Logs the complete Modrinth version response byte array after parsing failure. |
+
+These are additional instances of the same raw-response/response-document logging pattern already recorded in sections 16–17. The source inspection did not establish that the specific payloads contain access tokens, signed URLs or other reusable credentials. Nevertheless, complete response dumps can disclose private pack metadata, identifiers, download references or other provider-returned data and make later diagnostic sharing unsafe.
+
+**Reviewed separately:** `launcher/modplatform/legacy_ftb/PackFetchTask.cpp` logs two fixed legacy CDN metadata endpoint URLs (lines 53 and 59). The inspected values are built from configured static CDN paths rather than per-artifact signed download URLs; this was not classified as a credential-bearing URL finding. This does not establish that all legacy FTB error paths are safe.
+
+**Remediation guidance:** remove raw response byte/object dumps from all listed branches. Preserve useful diagnostics through provider name, operation, parser/schema field, error category and a non-secret correlation identifier. Do not serialize arbitrary response values into error messages. Add focused log-capture tests once Architect confirms an approved test seam and registration path.
+
+**Ownership and verification:** all findings are on the pinned `develop` baseline. These files are existing provider/runtime integration code outside the five-file DependencyPlanner approval. No such source files were changed. No live provider responses, real credentials, tests, build, CTest or Windows runtime verification were performed. The exact provider remediation scope remains pending Architect/Master approval. QA remains `needs_review`.
