@@ -262,6 +262,8 @@ Result<InstanceDNAManifest> parseInstanceDNAManifest(const QJsonObject& json)
     TRY_INTO(manifest.minecraftVersion, stringField(QStringLiteral("minecraftVersion")));
     QString capturedAt;
     TRY_INTO(capturedAt, stringField(QStringLiteral("capturedAtUtc")));
+    if (manifest.instanceUuid.trimmed().isEmpty())
+        return std::unexpected(QStringLiteral("Instance DNA UUID is empty"));
     manifest.capturedAtUtc = QDateTime::fromString(capturedAt, Qt::ISODateWithMs);
     if (!manifest.capturedAtUtc.isValid())
         return std::unexpected(QStringLiteral("Invalid Instance DNA capture timestamp"));
@@ -306,7 +308,8 @@ Result<InstanceDNAManifest> parseInstanceDNAManifest(const QJsonObject& json)
     const auto javaVersion = javaObject.value(QStringLiteral("version"));
     const auto javaMajor = javaObject.value(QStringLiteral("majorVersion"));
     if (!javaAvailable.isBool() || !javaVersion.isString() || !javaMajor.isDouble() ||
-        javaMajor.toDouble() < 0 || std::floor(javaMajor.toDouble()) != javaMajor.toDouble()) {
+        javaMajor.toDouble() < 0 || javaMajor.toDouble() > std::numeric_limits<int>::max() ||
+        std::floor(javaMajor.toDouble()) != javaMajor.toDouble()) {
         return std::unexpected(QStringLiteral("Malformed Instance DNA Java metadata"));
     }
     manifest.java = {
@@ -333,7 +336,7 @@ Result<InstanceDNAManifest> parseInstanceDNAManifest(const QJsonObject& json)
         }
         const double sizeNumber = sizeValue.toDouble();
         if (sizeNumber < 0 || std::floor(sizeNumber) != sizeNumber ||
-            sizeNumber > static_cast<double>(std::numeric_limits<qint64>::max())) {
+            sizeNumber >= static_cast<double>(std::numeric_limits<qint64>::max())) {
             return std::unexpected(QStringLiteral("Invalid Instance DNA artifact size"));
         }
         const auto category = categoryFromName(categoryValue.toString());
