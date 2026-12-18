@@ -6,6 +6,8 @@
 **Base SHA:** ca9f06ffbd768a261913b4b8791a84550c901584
 **Feature branch:** runtime/java-runtime-fallback-20261218
 **Implementation commit:** 88dcefcd0122cc2c6af98e73f29dc29095dccdea
+**Checkpoint commit:** d9814a47cd1a344205c568a114dcbe933bee30fc
+**Final branch head (before this checkpoint refresh):** e40880ea345796de18767d900123f5f354ec4d0b
 **Status:** needs_review
 
 ## Problem
@@ -39,7 +41,7 @@ The redundant second failure connection was removed. Existing successful-install
 - Confirmed the redundant direct failure connection in the runtime-download block is absent.
 - Confirmed `tryNextMajorJava()` retains its running-state guard and increments the compatible-major index.
 - Inspected `launcher/tasks/Task.cpp`: `Task::emitFailed()` sets `State::Failed` before emitting `failed`, confirming why the former handler order prevented fallback.
-- GitHub compare against `develop`: one commit ahead, zero behind; one source file modified before this checkpoint was added.
+- GitHub compare against `develop` before the checkpoint refresh: two commits ahead, zero behind; exactly two changed paths (this checkpoint and `AutoInstallJava.cpp`).
 - No CMake configure, compilation, CTest, Java metadata integration test or Windows runtime test was run.
 
 ## Risks and limitations
