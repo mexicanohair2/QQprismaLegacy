@@ -23,7 +23,8 @@ Scope: Architect-owned SecretStore primitive only
 - Account logout/deletion orchestration.
 - Backup/export/Instance DNA exclusion wiring.
 - Runtime acknowledgement of Functional Contract v0.2.
-- Build/test registration and actual execution are pending coordinated shared-CMake review.
+- Build and test sources are registered in CMake on this branch. The Crypt32 Windows system library is linked conditionally for the DPAPI adapter.
+- Actual CMake configure/build and test execution remain pending.
 
 These are intentionally separate from the primitive. Runtime owns account persistence and migration; Architect owns the shared SecretStore interface, Windows adapter, and shared build/test integration.
 
@@ -41,3 +42,13 @@ These are intentionally separate from the primitive. Runtime owns account persis
 - Exact changed paths: this checkpoint, SecretStore.h, WindowsDPAPISecretStore.h/.cpp, and SecretStore_test.cpp.
 - The implementation remains unregistered in CMake pending shared-CMake coordination with active PRs #1, #2 and #12.
 - No build, test, DPAPI runtime, migration, or Windows verification is claimed.
+
+
+## CMake integration update
+
+- Registered security/SecretStore.h, security/WindowsDPAPISecretStore.h, and security/WindowsDPAPISecretStore.cpp in launcher/CMakeLists.txt.
+- Added SecretStore_test.cpp to the existing LauncherTests source list in tests/CMakeLists.txt, so the standard CTest registration loop creates the SecretStore test entry.
+- Added conditional Crypt32 linkage to Launcher_logic under if(WIN32).
+- Insertions were placed at distinct anchors from current PR #1, #2 and #12 hunks: CORE_SOURCES after Handle.h, TEST_SOURCES after Task_test.cpp, and Windows system linkage adjacent to the existing WindowsApp link.
+- The PR branches still need a fresh conflict check after any subsequent updates; no merge was performed.
+- CMake source registration has been re-read from this branch. This is static verification only, not a configure/build or test result.
