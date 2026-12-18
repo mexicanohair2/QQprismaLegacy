@@ -146,3 +146,86 @@ Reuse HashUtils SHA-256 only after adding strict per-file read-result handling (
 ### Build coordination note
 
 The Bedrock PR's only source registration is a comment plus one header in CORE_SOURCES; its test registration is one entry in TEST_SOURCES. The QQ Systems branch must preserve those exact additions when shared CMake integration eventually occurs. Do not copy the Bedrock branch wholesale or merge it.
+
+
+## 9. Instance DNA v1 — implementation contract (2026-12-18)
+
+### 9.1 Scope
+
+The first increment is a read-only, deterministic snapshot API. It does not modify an instance, create backups, restore files, upload data, or infer file safety.
+
+The snapshot is a description of selected launcher-managed configuration and component files at one point in time. It is not a security verdict and does not prove that a mod or resource is trustworthy.
+
+### 9.2 Canonical data model
+
+A v1 manifest contains:
+
+- `schemaVersion`: integer, initially 1.
+- `instanceUuid`: the stable instance UUID supplied by BaseInstance; never use the instance display name as identity.
+- `capturedAtUtc`: informational capture timestamp; excluded from the canonical digest.
+- `minecraftVersion`: the `net.minecraft` component version from PackProfile.
+- `components`: component records sorted by stable component UID; each record contains UID, effective version, enabled state and dependency-only state where available.
+- `java`: selected Java major/version information when available; missing information is represented explicitly rather than guessed.
+- `artifacts`: selected file records sorted by normalized relative path. Each record contains category, relative path, byte size and SHA-256.
+- `warnings`: non-fatal omissions and metadata limitations. Warnings are not part of the digest.
+
+The canonical digest is SHA-256 over compact canonical JSON containing only schemaVersion, instanceUuid, minecraftVersion, components, java and artifacts. Object keys and arrays have deterministic ordering. Timestamps, absolute paths, localized strings, warnings and transient launcher state are excluded.
+
+### 9.3 Initial artifact allowlist
+
+V1 must not recursively hash the entire instance directory. Initial candidates are limited to explicit, user-visible configuration and component locations whose paths are confirmed by the instance API:
+
+- installed loader/component metadata from PackProfile;
+- mod files from the instance mod directory;
+- jar-mod files from the jar-mod directory;
+- resource-pack, shader-pack and texture-pack files from their dedicated directories;
+- explicitly selected configuration files only after the configuration root and exclusions are confirmed.
+
+Do not include worlds, screenshots, logs, caches, downloaded assets, account/session data, launcher databases, temporary files, or arbitrary user documents in the initial default snapshot. World state belongs to World Lineage and requires separate user consent and snapshot semantics.
+
+### 9.4 File traversal and hashing requirements
+
+- Enumerate only allowlisted roots and file categories.
+- Use relative paths normalized to forward slashes; reject absolute paths, traversal segments and paths that escape the approved root after canonical resolution.
+- Do not follow symbolic links. Record a warning and omit the link. Detect Windows reparse points where Qt exposes them; if reliable detection is unavailable, fail closed for the affected entry.
+- Do not silently skip unreadable files. A manifest is incomplete and must not receive a trusted digest if any selected file cannot be read completely.
+- Stream file contents into QCryptographicHash::Sha256 in bounded chunks; do not load large files into memory.
+- Check cancellation between entries and chunks. Cancellation produces no completed manifest and does not modify source files.
+- Compare file size and modification metadata before and after hashing; if a file changes during capture, fail or retry that entry under a bounded policy. Do not claim a consistent snapshot otherwise.
+- Reject duplicate normalized relative paths and deterministic-sort all records before serialization.
+
+### 9.5 API boundary
+
+Keep the service independent from UI and AI. The first public surface should be a value-oriented API:
+
+- request: instance reference plus explicit snapshot options/allowlist;
+- result: complete manifest or structured error;
+- comparison: added, removed and changed component/artifact records;
+- serialization: canonical JSON and digest generation.
+
+Do not expose unrestricted filesystem paths or arbitrary read/write commands to future AI integrations. AI may request a snapshot and inspect its structured result; the service owns path validation and hashing.
+
+### 9.6 Known Prism integration points
+
+- `BaseInstance::uuid()` provides instance identity.
+- `MinecraftInstance::getPackProfile()` and `PackProfile::getComponentVersion()` provide loader/Minecraft component metadata; component iteration can use PackProfile's existing component accessors.
+- `MinecraftInstance` exposes dedicated mod, jar-mod, resource-pack, shader-pack and texture-pack directory accessors.
+- `MinecraftInstance::getJavaVersion()` provides Java version information.
+- `HashUtils` already contains SHA-256 support, but its current convenience API returns an empty string on some errors and logs a failed stream read without returning a structured failure. DNA must use a strict read-result path or extend hashing with an explicit error result; it must not treat a non-empty digest as proof of a complete read.
+
+### 9.7 Acceptance criteria
+
+1. Same unchanged inputs produce byte-identical canonical JSON and digest, independent of filesystem enumeration order.
+2. Changing one included file changes exactly its artifact record and the aggregate digest.
+3. Changing excluded data (worlds, logs, caches, screenshots, temporary files) does not change the digest.
+4. An unreadable or concurrently modified selected file prevents a complete snapshot.
+5. A symlink/reparse point cannot cause traversal outside an approved root.
+6. Large files are streamed with bounded memory.
+7. Cancellation terminates the operation without modifying instance data or publishing a partial manifest.
+8. Comparison correctly classifies additions, removals and content changes.
+9. Malformed or unsupported manifest schema versions are rejected explicitly.
+10. No account tokens, session credentials, absolute user paths or arbitrary personal documents appear in exported JSON.
+
+### 9.8 Integration constraint
+
+At the time of this contract, Bedrock PR #1 modifies both `launcher/CMakeLists.txt` and `tests/CMakeLists.txt`. Instance DNA source and test registration must not overwrite or drop those changes. Before source registration, re-fetch both files from the current Bedrock branch and coordinate an additive integration. The service implementation may be developed in isolated files, but it is not considered integrated or complete until it is registered, compiled and tested.
