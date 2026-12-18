@@ -93,13 +93,13 @@ Status: implemented on branch; needs_review pending build, tests and independent
 ## Independent QA restore — 2026-12-18
 
 ### Live GitHub state (rechecked after QA report commit)
-- Working branch HEAD: `aa223d77b9b7bd7ea675dfef34ddf90b517bad8b`.
-- Working branch comparison: 24 commits ahead, 0 behind `develop`.
+- Working branch HEAD: `7581d703803e721f427bbafbe45d1227a4b1557e`.
+- Working branch comparison: 25 commits ahead, 0 behind `develop`.
 - Working branch changed paths: `docs/INSTANCE_DNA_QA_REVIEW.md`, `docs/PROJECT_CHECKPOINT.md`, `docs/QQPRISMA_SYSTEM_FEATURES.md`, `launcher/CMakeLists.txt`, `launcher/qqsystems/InstanceDNA.cpp`, `launcher/qqsystems/InstanceDNA.h`, `tests/CMakeLists.txt`, `tests/InstanceDNA_test.cpp`.
-- QQ Systems Draft PR #2: open, unmerged, currently points to this HEAD; GitHub reports mergeable=true.
+- QQ Systems Draft PR #2: open, unmerged, points to current HEAD; GitHub REST reports `mergeable_state=clean`.
 - Bedrock branch comparison: 20 commits ahead, 0 behind `develop`.
 - Bedrock PR #1: open Draft, unmerged; latest observed head `f21b6b56d3d9366e611b013c3c8d219be38ae576`; GitHub reports mergeable=true.
-- Both workstreams modify `launcher/CMakeLists.txt` and `tests/CMakeLists.txt`. Their current list additions are at separate positions, but no combined merge/build was performed. Preserve both sets of entries.
+- Both workstreams modify `launcher/CMakeLists.txt` and `tests/CMakeLists.txt`. Their current list additions are at separate positions; each PR currently reports a clean merge state against `develop`, but no combined merge/build was performed. Preserve both sets of entries.
 - `develop` remains unchanged by QQ Systems work.
 
 ### Independent QA outcome
@@ -116,7 +116,7 @@ Status: implemented on branch; needs_review pending build, tests and independent
 - Qt test source registration: verified.
 - Local configure/build and Qt test execution: not run.
 - Actions runs endpoint: zero workflow runs.
-- Combined status query for QA report commit: no status entries; not a passing CI result.
+- Combined status query for QA report commit: no status entries; not a passing CI result. Current PR #2 has no reported Actions workflow runs.
 - Independent QA report committed as `aa223d77b9b7bd7ea675dfef34ddf90b517bad8b`.
 
 ### Next task
