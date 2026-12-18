@@ -126,3 +126,23 @@ The following source-level details were verified after the initial audit:
 7. Session Markers should add a per-session identity layer rather than overloading the existing free-form instance notes field.
 
 This addendum remains a source audit. No implementation or tests were performed by this review.
+
+
+## Targeted follow-up audit — 2026-12-18
+
+The following details were verified after the initial audit:
+
+- Existing SHA-256 support is present in launcher/modplatform/helpers/HashUtils.h/.cpp. HashUtils exposes SHA-256 and other algorithms over QIODevice, files and byte arrays; QCryptographicHash::addData(QIODevice*) provides streaming input. An asynchronous Hasher task also exists.
+- This is a reusable hashing primitive, not an Instance DNA implementation. It does not define canonical manifests, scoped traversal, stable exclusions, fingerprint history, comparison or restore.
+- The current hash helper logs a read failure but still proceeds to return the digest accumulated so far. A new DNA layer must treat read failure as a hard per-file error/skip record, never as a complete valid fingerprint.
+- BaseInstance already persists free-form notes, UUID, last launch time and playtime. Those fields are useful existing Prism metadata but do not replace timestamped Session Markers or a session identity/history model.
+- PackProfile stores versioned component records and resolves component versions/dependencies. This is a primary source for Minecraft and loader/component identity in DNA and Launch Contract; do not reconstruct those facts by parsing display text.
+- InstanceCopyTask supports normal copy, clone and link modes. Its use of link modes, including optional save-copy behavior, confirms the need for a separate safe rehearsal policy rather than reusing all existing copy preferences unchanged.
+
+### Revised Instance DNA implementation boundary
+
+Reuse HashUtils SHA-256 only after adding strict per-file read-result handling (either a narrowly improved helper or a DNA-specific streaming wrapper). Build a deterministic manifest from PackProfile component IDs/versions, selected Java runtime details, relevant instance settings and explicitly scoped resource/config files. Exclude worlds, logs, caches, screenshots, crash reports and volatile runtime files by default. Keep the first milestone read-only: no export/import restore transaction until schema stability and integrity tests are established.
+
+### Build coordination note
+
+The Bedrock PR's only source registration is a comment plus one header in CORE_SOURCES; its test registration is one entry in TEST_SOURCES. The QQ Systems branch must preserve those exact additions when shared CMake integration eventually occurs. Do not copy the Bedrock branch wholesale or merge it.
