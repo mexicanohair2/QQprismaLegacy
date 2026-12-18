@@ -176,7 +176,45 @@ This Runtime audit branch changes only:
 
 No shared CMake file, shared model, Prism Core source, test registration, develop/main branch, Bedrock code or Content-owned file is modified.
 
-## 9. Next actions
+## 9. Launch, stop, Continue Target and integrity findings
+
+### Launch and process lifecycle
+
+- LaunchController validates JVM arguments through JavaCommon::checkJVMArgs, resolves account state/refresh, and creates the canonical LaunchTask.
+- MinecraftInstance::createLaunchTask orders metadata loading/checking, Java auto-install/discovery/compatibility verification, account claim, library/assets update (online mode), offline library presence check, memory validation, native extraction, asset reconstruction and LauncherPartLaunch.
+- LauncherPartLaunch uses QProcess::start(program, QStringList) for the Java executable and argument vector; it does not compose a shell command for the normal Java launch path.
+- The legacy game launch protocol is sent to the launched Java process over stdin. Session/access-token values are included in the launch protocol and the LaunchTask censor filter is applied to diagnostic output. Keep this channel out of command-line arguments and logs.
+- LoggedProcess tracks start/running/finished/crashed/aborted states and exit code. A nonzero normal exit is currently surfaced by LauncherPartLaunch as a game crash.
+- LaunchController::abort checks canAbort and asks for confirmation before delegating cancellation. LoggedProcess::kill calls QProcess::kill; this is a forceful stop, not a graceful Minecraft shutdown protocol.
+
+### Existing history and Continue Target gap
+
+- BaseInstance stores lastLaunchTime, lastTimePlayed and totalTimePlayed.
+- setMinecraftRunning updates launch time and playtime only when the RecordGameTime setting is enabled.
+- MinecraftInstance supports manually configured JoinServerOnLaunchAddress and JoinWorldOnLaunch settings.
+- MinecraftTarget::parse currently documents that it cannot validate input and can accept junk; invalid port text silently falls back to 25565.
+- No first-class persisted last-used world/server target or Continue Target resolver was confirmed in the inspected source paths. Existing lastLaunchTime is instance history, not a remembered world/server destination.
+- WorldList exposes world metadata including last-played information, but a safe, availability-checked "continue last target" flow is not established by this audit.
+
+**Design direction:** keep last-used instance selection separate from last world/server destination. A future target record should be typed (single-player world vs multiplayer server), scoped to an instance, validated before launch, and treated as stale when the world/server is unavailable. Do not create a new world registry; query the existing WorldList and existing server metadata. The shared target model/API needs Master approval before code changes.
+
+### Integrity and repair boundary
+
+- MinecraftInstance::createUpdateTask composes FoldersTask, LibrariesTask, LegacyFMLLibrariesTask and AssetUpdateTask.
+- AssetUpdateTask fetches the asset index with the checksum supplied by Mojang metadata and validates it through the generic ChecksumValidator; it then downloads the referenced assets.
+- EnsureOfflineLibraries checks that required library files exist before offline launch. That check is an existence check, not a complete content-hash audit.
+- ChecksumValidator supports a caller-selected QCryptographicHash algorithm and compares the computed digest with the expected digest. Upstream metadata may specify SHA-1 for legacy Minecraft artifacts; do not replace an upstream-required algorithm blindly. QQPrisma-owned integrity manifests should follow the agreed SHA-256 policy.
+- These are useful repair/update primitives, but a complete user-facing repair plan with selective component repair, rollback, repair journaling and explicit preservation guarantees for worlds/configuration was not confirmed.
+
+**Runtime gaps to prioritize after the SecretStore architecture is approved:**
+1. Full compatibility/repair verification for installed libraries, assets and loader components.
+2. Safe validation of user-supplied server/world targets.
+3. A Continue Target resolver that verifies availability and degrades safely when a target is missing.
+4. A normalized launch-session event source for the Content engineer's history/diagnostics consumer.
+
+**Ownership note:** target model/event changes and shared path/transaction primitives require Master approval. Runtime may own the implementation of the launch/target resolver after those boundaries are approved.
+
+## 10. Next actions
 
 1. Master Architect reviews the secret-store design and resolves ownership/API.
 2. Master confirms whether the proposed Runtime integration files may be opened for implementation.
