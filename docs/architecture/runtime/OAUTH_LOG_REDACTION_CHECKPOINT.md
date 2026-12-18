@@ -51,3 +51,7 @@ The authorization-code flow in `MSAStep.cpp` explicitly calls `setPkceMethod(QOA
 ## Next action
 
 Obtain independent review and Windows MSVC build/CTest evidence. Coordinate focused OAuth logging/PKCE regression tests through the Architect-owned test integration boundary. Keep Draft and unmerged; no merge authorization is implied.
+
+## Checkpoint refresh commit
+
+This refresh was committed as `996279c67b28b061de9a2b8d97926c3790617afd`. Immediately before that documentation commit, the PR head was `be73c4fbf764bc1c23991d9459f313b2db17afff`; the commit above is now the branch head. The comparison remains 22 commits ahead / 0 behind, with the same nine changed paths. The Actions lookup for the new exact head returned zero workflow runs. PR metadata currently reports `mergeable: false`; the compare has no commits behind, and the reason is not established.
