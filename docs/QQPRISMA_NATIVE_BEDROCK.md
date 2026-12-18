@@ -624,3 +624,58 @@ Keep PR #1 Draft. Do not merge, change `develop`, trigger production deployment,
 - Independent QA remains `needs_review`.
 - No task queue, scheduler, persistent worker, or always-on coordinator has been implemented.
 - PR #1 remains Draft; no merge or `develop` modification is authorized.
+
+
+## Orchestrator restoration — 2026-12-18 (latest remote verification after repeated restore)
+
+### Project identity
+- Project: QQPrisma native Minecraft for Windows / Bedrock integration.
+- Repository: `mexicanohair2/QQPrisma` (GitHub canonical display: `mexicanohair2/QQprisma`).
+- Working branch: `feature/qqprisma-native-bedrock`.
+- Base branch: `develop`.
+- Scope: official, already-installed Minecraft for Windows app detection and activation only. Preserve the Java Edition path. No other QQ project is in scope.
+
+### Remote state revalidated
+- Working branch HEAD: `f21b6b56d3d9366e611b013c3c8d219be38ae576`.
+- `develop` HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- PR #1: open, Draft, unmerged; base `develop`; head matches the working branch; GitHub metadata says mergeable.
+- Compare: 20 commits ahead, 0 behind; merge base is `develop`.
+- Changed files remain exactly:
+  1. `docs/QQPRISMA_NATIVE_BEDROCK.md`
+  2. `launcher/CMakeLists.txt`
+  3. `launcher/bedrock/BedrockLauncherService.h`
+  4. `tests/BedrockLauncherService_test.cpp`
+  5. `tests/CMakeLists.txt`
+  6. `tools/bedrock/Inspect-MinecraftForWindows.ps1`
+- `develop` was not modified.
+
+### CI state
+- Commit workflow-runs query returned zero `pull_request` runs and zero `push` runs for HEAD `f21b6b5...`.
+- Direct Actions runs API query filtered by `head_sha` also returned `total_count: 0`.
+- Combined commit status returned an empty statuses array.
+- The current branch's `.github/workflows/build.yml` was read successfully. It declares `pull_request`, `workflow_dispatch`, `merge_group`, and `workflow_call`; its build matrix includes Windows MSVC and MinGW plus CTest.
+- The individual workflow metadata endpoint `GET /repos/{owner}/{repo}/actions/workflows/build.yml` returned HTTP 404. Cause is unknown; do not infer Actions is disabled or the workflow is absent.
+- The connected GitHub toolset has no workflow-dispatch action. No workflow was started.
+- CI is unexecuted, not passed or failed.
+
+### Source/test re-audit
+- Re-read `tests/BedrockLauncherService_test.cpp`: it exercises the platform-neutral contract through a fake service and verifies all declared detection/launch outcomes plus diagnostic preservation.
+- Re-read `tests/CMakeLists.txt`: the test is in `TEST_SOURCES`, included in the existing filename-derived test-driver registration, linked through `Launcher_logic` and Qt Test, and registered with CTest.
+- Re-read `tools/bedrock/Inspect-MinecraftForWindows.ps1`: read-only current-user AppsFolder enumeration and optional current-user Appx package cross-check; no launch or package mutation commands.
+- Re-read `.github/workflows/build.yml`: actual workflow build steps configure with CMake, build, and run CTest.
+- These are static source inspections only. No CMake configure, compilation, link, Qt test, PowerShell runtime, or Windows app activation was executed.
+
+### Checkpoint consistency finding
+- The previous tail of this document recorded branch HEAD `041dfe5...` and 19 commits ahead. That historical checkpoint was stale relative to the live branch.
+- This section supersedes those older remote-state values and records the currently verified HEAD `f21b6b5...` and 20 commits ahead.
+- Older checkpoint sections are retained as history, not treated as current state.
+
+### Active tasks
+1. **P1 — Windows identity evidence: blocked.** Obtain Minecraft-filtered output from `tools/bedrock/Inspect-MinecraftForWindows.ps1` on a real Windows machine with the official game installed. Do not guess the AUMID or package family.
+2. **P1 — CI/build evidence: blocked.** Obtain a real PR workflow run through the repository Actions UI or a later available runner; inspect Windows build and CTest results. Current GitHub connector cannot dispatch workflows.
+3. **P2 — Windows adapter: queued behind identity evidence.** Implement validated discovery and documented activation only after package identity is confirmed.
+4. **P2 — edition UI: downstream.** Do not begin until the adapter has a testable implementation; preserve Java selection and launch routing.
+
+- Independent QA: `needs_review`.
+- No task queue, scheduler, persistent worker, or always-on coordinator exists in this project.
+- PR #1 remains Draft. Do not merge or modify `develop` without explicit approval.
