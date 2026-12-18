@@ -81,8 +81,8 @@ private slots:
         QVERIFY(first.has_value());
         QVERIFY(second.has_value());
         QCOMPARE(first->artifacts.size(), 2);
-        QCOMPARE(first->artifacts.at(0).relativePath, QStringLiteral("mods/alpha.jar"));
-        QCOMPARE(first->artifacts.at(1).relativePath, QStringLiteral("mods/zeta.jar"));
+        QCOMPARE(first->artifacts.at(0).relativePath, QStringLiteral("minecraft/mods/alpha.jar"));
+        QCOMPARE(first->artifacts.at(1).relativePath, QStringLiteral("minecraft/mods/zeta.jar"));
         QCOMPARE(first->fingerprint, second->fingerprint);
         QCOMPARE(first->toJson(), second->toJson());
     }
@@ -157,6 +157,22 @@ private slots:
         auto after = QQSystems::createInstanceDNAManifest(request);
         QVERIFY(after.has_value());
         QVERIFY(before->fingerprint != after->fingerprint);
+    }
+
+    void acceptsPrismDotMinecraftGameRootWhenItIsActive()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QVERIFY(QDir().mkpath(root.filePath(".minecraft/mods")));
+        QVERIFY(writeFile(root.filePath(".minecraft/mods/example.jar"), "mod"));
+
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath(".minecraft/mods") },
+        });
+        const auto result = QQSystems::createInstanceDNAManifest(request);
+        QVERIFY(result.has_value());
+        QCOMPARE(result->artifacts.size(), 1);
+        QCOMPARE(result->artifacts.first().relativePath, QStringLiteral(".minecraft/mods/example.jar"));
     }
 
     void rejectsCategoryRelabelingOfConfigDirectory()
