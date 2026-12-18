@@ -350,7 +350,7 @@ The first planner should be a deterministic, read-only graph builder over alread
 
 ### Test coverage added
 
-The Qt test source contains fixtures for provider-scoped and file-only identity, invalid identity, required ordering, shared transitive dependencies, optional preservation, unresolved required dependencies, direct/self/transitive cycles, incompatible and unknown compatibility, incompatible selected/installed declarations, unclassified types, installed dependencies, node/edge/depth budgets, duplicate node/edge identities, missing references, exact declaration-to-target validation, deterministic ordering and invalid limits. There are currently 24 test slots; this is source coverage only, not an executed test result.
+The Qt test source contains fixtures for provider-scoped and file-only identity, invalid identity, required ordering, shared transitive dependencies, optional preservation, unresolved required dependencies, direct/self/transitive cycles, incompatible and unknown compatibility, incompatible selected/installed declarations, unclassified types, installed dependencies, node/edge/depth budgets, duplicate node/edge identities, missing references, exact declaration-to-target validation, deterministic ordering and invalid limits. There are currently 25 test slots; this is source coverage only, not an executed test result.
 
 ### Verification boundary
 
