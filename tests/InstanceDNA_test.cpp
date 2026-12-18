@@ -260,8 +260,9 @@ private slots:
         };
 
         const auto changes = compareInstanceDNAManifests(before, after);
-        QVERIFY(changes.minecraftVersionChanged);
-        QCOMPARE(changes.components.size(), 3);
+        QVERIFY(changes.has_value());
+        QVERIFY(changes->minecraftVersionChanged);
+        QCOMPARE(changes->components.size(), 3);
         QCOMPARE(changes->components.at(0).kind == InstanceDNAChangeKind::Changed, true);
         QCOMPARE(changes->components.at(0).previousEnabled, true);
         QCOMPARE(changes->components.at(0).currentEnabled, false);
