@@ -232,8 +232,15 @@ void AutoInstallJava::downloadJava(Meta::Version::Ptr version, QString javaName)
                     m_current_task = makeShared<Java::ArchiveDownloadTask>(java->url, finalPath, java->checksumType, java->checksumHash);
                     break;
                 case Java::DownloadType::Unknown:
-                    deletePath();
-                    emitFailed(tr("Could not determine Java download type!"));
+                    emit logLine(tr("The Java runtime metadata contains an unsupported download type."), MessageLevel::Warning);
+                    if (m_shouldCheckForUpdate && QFileInfo::exists(finalPath)) {
+                        // Keep the previously installed runtime when an update cannot be interpreted.
+                        setJavaPathFromPartial();
+                    } else {
+                        // An unsupported provider format makes this candidate unusable, not every
+                        // compatible Java major. Continue with the next candidate.
+                        tryNextMajorJava();
+                    }
                     return;
             }
 #if defined(Q_OS_MACOS)
