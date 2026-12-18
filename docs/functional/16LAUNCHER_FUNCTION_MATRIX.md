@@ -151,3 +151,35 @@ Server packs, chunk map/editing, sync/rooms, Discord RPC, skins/capes, advanced 
 ---
 
 **Audit conclusion:** QQPrisma already inherits a broad, functional Prism Core foundation. The correct strategy is to verify, harden and extend existing mechanisms—not recreate a second launcher core. The first critical issue is secure account-token persistence; the next is testable P0 behavior on Windows.
+
+
+## 8. 16Launcher source spot-check (implementation evidence)
+
+The public Rust repository was inspected at source snapshot commit
+da1990e480b24a9290b6a35acd8a12ba2dc012d5. This is a source spot-check, not a full security or quality certification.
+
+| Capability | Source path / observed behavior | Evidence status |
+|---|---|---|
+| Microsoft OAuth | src-tauri/src/services/auth/microsoft.rs generates a PKCE verifier and S256 challenge, binds OAuth state to a pending session and validates callback state before exchanging the authorization code. | **SOURCE VERIFIED** for PKCE/state implementation at inspected snapshot; secure token persistence still requires separate review. |
+| Modrinth dependency download | src-tauri/src/services/modrinth/mod.rs calls a required-dependency collector, indexes already-installed content and downloads selected files with expected SHA-1 metadata where available. | **SOURCE VERIFIED** for a dependency-aware download entry point; full graph correctness/rate-limit behavior not audited. |
+| Game-file integrity | src-tauri/src/services/game/integrity.rs resolves version metadata and compares local version/client/library files against available SHA-1 values. | **SOURCE VERIFIED** for version-file integrity checking; SHA-1 is legacy metadata compatibility, not a modern security signature. |
+| World backups | src-tauri/src/services/game/worlds/backups.rs creates ZIP snapshots, skips symlink entries, writes through a temporary archive then renames, refuses restore while the game is running, makes a safety backup and restores through a staging directory with rename/rollback handling. | **SOURCE VERIFIED** for the main backup/restore flow; full archive resource-limit and Windows filesystem behavior still require dedicated review. |
+| Instance backups | src-tauri/src/services/game/profile_backups.rs creates/list/deletes backups and restores as a new profile; the inspected restore path checks that extracted paths remain under the destination and rejects parent traversal. | **SOURCE VERIFIED** for a profile backup workflow; full hostile-archive limits and all failure paths not audited. |
+| Server packs | src-tauri/src/services/game/server_pack.rs contains server-core selection/download, optional SHA-1 verification, server-pack configuration and ZIP export of selected content. | **SOURCE VERIFIED** for a server-pack subsystem; provider/core trust policy and end-to-end behavior not fully audited. |
+
+### Architectural lessons for QQPrisma
+
+- Treat PKCE plus callback-state validation as a minimum OAuth pattern; implement it through Qt/C++ and the QQPrisma account domain rather than importing Rust code.
+- Plan dependency graphs before writing files. Preserve provider IDs, version constraints and file hashes in the plan.
+- For world restore, stop the game first, create a safety snapshot, extract into staging, then swap with a rollback path.
+- For backup/import, validate every normalized archive path and enforce limits on entry count, nesting, per-file size and total expanded bytes. Path containment alone does not prevent ZIP bombs or resource exhaustion.
+- For server packs, explicitly model client-only/server-only content and verify downloaded server binaries before installation.
+- The source repository is GPL-3.0; this project uses it as a behavioral reference. No Rust/Tauri/React code or UI assets are being copied into QQPrisma.
+
+Source links at the inspected snapshot:
+- https://github.com/launcherdev11/rust-launcher/blob/da1990e480b24a9290b6a35acd8a12ba2dc012d5/src-tauri/src/services/auth/microsoft.rs
+- https://github.com/launcherdev11/rust-launcher/blob/da1990e480b24a9290b6a35acd8a12ba2dc012d5/src-tauri/src/services/modrinth/mod.rs
+- https://github.com/launcherdev11/rust-launcher/blob/da1990e480b24a9290b6a35acd8a12ba2dc012d5/src-tauri/src/services/game/integrity.rs
+- https://github.com/launcherdev11/rust-launcher/blob/da1990e480b24a9290b6a35acd8a12ba2dc012d5/src-tauri/src/services/game/worlds/backups.rs
+- https://github.com/launcherdev11/rust-launcher/blob/da1990e480b24a9290b6a35acd8a12ba2dc012d5/src-tauri/src/services/game/profile_backups.rs
+- https://github.com/launcherdev11/rust-launcher/blob/da1990e480b24a9290b6a35acd8a12ba2dc012d5/src-tauri/src/services/game/server_pack.rs
