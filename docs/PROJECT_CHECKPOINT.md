@@ -58,3 +58,16 @@ No Bedrock files or PR state were changed. PR #1 remains open and unmerged. Shar
 ## Next concrete step
 
 Design and implement the read-only Instance DNA manifest v1 under launcher/qqsystems, reusing PackProfile for component identity and SHA-256 hashing with strict per-file read validation. Add focused Qt tests. Keep all source/test registration out of shared CMake files until the Bedrock PR integration is coordinated or its current diff is explicitly accounted for.
+
+
+## Parallel branch refresh — 2026-12-18
+
+A final live GitHub check during this audit detected new commits in the parallel Bedrock workstream:
+
+- Bedrock branch HEAD: `559b54f35c58b8a729f011b90df52ca45b5f2a87`.
+- PR #1: open, Draft, unmerged; base `develop`.
+- Bedrock compare: 17 commits ahead, 0 behind; merge base remains `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Changed files remain exactly six: Bedrock documentation, `launcher/CMakeLists.txt`, Bedrock service header, Bedrock Qt test, `tests/CMakeLists.txt`, and the Windows diagnostic script.
+- The system-features branch has not changed any of those six paths.
+
+This live state supersedes earlier Bedrock HEAD and commit-count references in this checkpoint. Re-check the PR and compare immediately before any shared CMake integration.
