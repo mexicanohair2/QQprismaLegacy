@@ -350,7 +350,7 @@ The first planner should be a deterministic, read-only graph builder over alread
 
 ### Test coverage added
 
-The Qt test source contains fixtures for provider-scoped and file-only identity, invalid identity, required ordering, shared transitive dependencies, optional preservation, unresolved required dependencies, direct/self/transitive cycles, incompatible and unknown compatibility, incompatible selected/installed declarations, unclassified types, installed dependencies, node/edge/depth budgets, duplicate node/edge identities, missing references, exact declaration-to-target validation, deterministic ordering and invalid limits. There are currently 25 test slots; this is source coverage only, not an executed test result.
+The Qt test source contains fixtures for provider-scoped and file-only identity, invalid identity, required ordering, shared transitive dependencies, optional preservation, unresolved required dependencies, direct/self/transitive cycles, incompatible and unknown compatibility, incompatible selected/installed declarations, unclassified types, installed dependencies, node/edge/depth budgets, duplicate node/edge identities, missing references, exact declaration-to-target validation, deterministic ordering and invalid limits. There are currently 26 test slots; this is source coverage only, not an executed test result. Coverage also explicitly checks preservation of EMBEDDED, INCLUDE and UNKNOWN declarations.
 
 ### Verification boundary
 
@@ -419,3 +419,33 @@ These are unverified controls / test requirements, not proof that each condition
 - Confirmed existing libarchive secure extraction flags; no claim that path traversal protections are absent.
 - No archive fuzzing, crafted archive execution, unit test, build, CTest or Windows runtime test was run.
 - No source code was changed. The parser/rollback findings are handed to Architect because shared archive implementation and ArchivePolicy are Architect-owned.
+
+
+## 14. Provider download URL logging — security review handoff
+
+**Baseline:** `develop` at `ca9f06ffbd768a261913b4b8791a84550c901584`.  
+**Scope:** source inspection only; no provider request was made and no real signed URL was captured.
+
+### Finding — raw provider download URLs are written to application logs
+
+**Status:** confirmed raw-URL logging; sensitivity depends on provider URL contents. Treat as a P1 security/privacy hardening item until URL query/token behavior is verified.
+
+Source observations:
+
+- `launcher/modplatform/modrinth/ModrinthInstanceCreationTask.cpp`, `parseManifest()`: each manifest `downloads` entry is emitted directly through `qWarning() << download.toString()`. The malformed-URL diagnostic also formats the full URL into a `qDebug()` message, and the download scheduling path logs the selected URL.
+- `launcher/modplatform/flame/FlameInstanceCreationTask.cpp`: the download scheduling path logs `result.version.downloadUrl` directly through `qDebug()` before creating the download request.
+
+These values originate in pack/provider metadata. The source inspection does not establish that every URL contains a secret, but provider/CDN URLs can carry temporary query parameters or signed access tokens. Logging the complete value can therefore disclose credentials or reusable download capabilities in local logs and any later-shared diagnostic bundle. This conflicts with the shared contract's rule that signed URLs and authorization material must not appear in logs or diagnostics.
+
+**Required owner/action:**
+- Runtime/Architect coordination is not required for the Content-owned provider files themselves, but any shared logging/redaction helper must remain Architect-owned.
+- Replace full URL logging with a safe descriptor: provider, host, sanitized path or artifact ID, and outcome; omit userinfo, query and fragment.
+- Ensure malformed-URL diagnostics never interpolate the raw URL.
+- Add a test using a URL containing synthetic query credentials and assert that captured log output contains neither the query value nor the fragment.
+- Review other provider adapters and download error paths for equivalent raw-URL logging.
+
+**Evidence inspected:**
+- `launcher/modplatform/modrinth/ModrinthInstanceCreationTask.cpp` around manifest download parsing and request scheduling.
+- `launcher/modplatform/flame/FlameInstanceCreationTask.cpp` around download scheduling.
+
+**Verification limits:** no actual signed URL, network request, log capture test, build or Windows runtime test was performed. No provider source was changed in this audit pass.
