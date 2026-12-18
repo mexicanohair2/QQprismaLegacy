@@ -60,7 +60,7 @@ void XboxUserStep::onRequestDone(QByteArray* response)
             emit finished(AccountTaskState::STATE_FAILED_SOFT, tr("Xbox user authentication failed. Please try again."));
         } else {
             m_data->networkError = m_request->error();
-            emit finished(AccountTaskState::STATE_OFFLINE, tr("Xbox user authentication failed: %1").arg(m_request->errorString()));
+            emit finished(AccountTaskState::STATE_OFFLINE, tr("Xbox user authentication failed. Please try again."));
         }
         return;
     }
