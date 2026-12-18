@@ -5,7 +5,7 @@
 **Base branch:** develop  
 **Base SHA:** ca9f06ffbd768a261913b4b8791a84550c901584  
 **Feature branch:** runtime/oauth-log-redaction-20261218  
-**Latest source implementation commit:** ffa3e3aca34284129b478069cf84ddc7e9c96cb2  
+**Latest source implementation commit:** f07919d7d4a9df8db83f442c9de6a6db22f4d627  
 **Status:** needs_review
 
 ## Task
@@ -22,6 +22,7 @@ Audit and redact sensitive/provider-controlled authentication response data and 
 - Removed raw authentication response logging from XboxAuthorizationStep, LauncherLoginStep, EntitlementsStep and MinecraftProfileStep.
 - Removed five raw response debug statements from Parsers.cpp, which covered Xbox tokens, Minecraft profile, Mojang session profile, entitlements and Mojang launcher-login responses.
 - Preserved authentication state transitions, endpoints, scopes, token parsing/storage and retry behavior.
+- Explicitly configured the Microsoft authorization-code flow to use `QOAuth2AuthorizationCodeFlow::PkceMethod::S256`; the project requires Qt 6.8+, where this API is available. The explicit setting pins the intended secure mode instead of relying only on the Qt default.
 
 ## Changed files
 
@@ -40,6 +41,8 @@ Audit and redact sensitive/provider-controlled authentication response data and 
 - Static inspection confirms raw response debug statements removed from the listed authentication steps and Parsers.cpp.
 - Static inspection confirms the reviewed Microsoft/Xbox/Minecraft network failure messages no longer interpolate QNetworkReply::errorString().
 - Static inspection confirms provider OAuth error descriptions are not forwarded in the reviewed authorization-code/device-code branches.
+- Re-fetched `MSAStep.cpp` and confirmed the authorization-code flow explicitly sets PKCE S256 before `grant()` is used.
+- Confirmed the repository's top-level CMake configuration requires Qt 6.8, the minimum version that provides `setPkceMethod()` and `PkceMethod::S256`.
 - No local compiler, CMake configure, unit test, CTest, OAuth integration test or Windows runtime test was executed.
 - Independent QA is pending; status remains needs_review.
 
@@ -56,7 +59,7 @@ Audit and redact sensitive/provider-controlled authentication response data and 
 - This is a focused authentication logging/diagnostic hardening change, not a complete authentication security fix.
 - Plaintext Microsoft token persistence in AccountData/AccountList remains a release blocker.
 - Other logging outside the reviewed authentication source files may still expose sensitive data and requires a repository-wide audit.
-- This does not establish PKCE, callback/state, or live OAuth behavior as tested.
+- PKCE S256 is explicitly configured but has not been validated by a live authorization-code exchange or a focused OAuth integration test. Callback/state behavior also remains untested.
 - No shared API, CMake, test registration, develop/main, Bedrock or other workstream files changed.
 
 ## Next action
