@@ -590,3 +590,37 @@ Keep PR #1 Draft. Do not merge, change `develop`, trigger production deployment,
 - No task queue, scheduler, persistent worker, or always-on coordinator exists in this project. The current task state remains in this checkpoint document and GitHub PR; do not claim a permanent autonomous worker.
 - Independent QA: `needs_review`.
 - PR #1 remains Draft. Do not merge or modify `develop` without explicit approval.
+
+
+
+## Orchestrator restoration — 2026-12-18 (latest remote verification)
+
+### Current GitHub state
+- Working branch HEAD at restoration: `041dfe544a083f604fdb9b32e032e84f8237fe41`.
+- `develop` HEAD remains `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- PR #1: open, Draft, unmerged; head matches the working branch and base is `develop`.
+- GitHub compare reports 19 commits ahead, 0 behind; merge base remains `develop`.
+- Changed paths remain the same six paths: this checkpoint, `launcher/CMakeLists.txt`, `launcher/bedrock/BedrockLauncherService.h`, `tests/BedrockLauncherService_test.cpp`, `tests/CMakeLists.txt`, and `tools/bedrock/Inspect-MinecraftForWindows.ps1`.
+- `develop` was not modified.
+
+### Latest CI and workflow inspection
+- Workflow runs for HEAD `041dfe5...`: zero for both `push` and `pull_request`.
+- Combined commit status contains zero status entries.
+- Re-read `.github/workflows/build.yml` from the working branch. It declares `pull_request` and `workflow_dispatch` triggers and includes Windows MSVC and MinGW build/test jobs.
+- Attempted the read-only GitHub Actions workflow metadata endpoint for `build.yml`; GitHub returned HTTP 404. This does not establish whether Actions is disabled, whether the workflow is registered, or whether the connector can access that endpoint. Do not infer a cause.
+- The connected GitHub tools expose no workflow-dispatch action. No CI run was started. CI remains unexecuted, not passed or failed.
+
+### Latest static review
+- Re-read the current Bedrock service interface, fake Qt contract test, launcher/test CMake files, diagnostic PowerShell script, and Build workflow.
+- No Windows adapter or UI changes are present in the six-file diff.
+- The test still exercises only a fake implementation of the platform-neutral contract; it does not validate package discovery or app activation.
+- No compiler, CMake configure, linker, Qt test, PowerShell runtime, or Windows activation test was executed.
+
+### Active blockers and next action
+1. **P1 — Windows identity evidence:** still blocked pending Minecraft-filtered output from `tools/bedrock/Inspect-MinecraftForWindows.ps1` run on an actual Windows machine with Minecraft for Windows installed.
+2. **P1 — CI evidence:** still blocked pending a real Actions run. The workflow metadata endpoint returned 404 and no dispatch action is available through the connected toolset; check the repository's Actions page or provide the run URL/results.
+3. **P2 — Native Windows adapter:** wait for verified package family/AUMID evidence; do not guess identity.
+4. **P2 — Edition UI:** remains downstream of a testable adapter and must preserve Java state and launch routing.
+- Independent QA remains `needs_review`.
+- No task queue, scheduler, persistent worker, or always-on coordinator has been implemented.
+- PR #1 remains Draft; no merge or `develop` modification is authorized.
