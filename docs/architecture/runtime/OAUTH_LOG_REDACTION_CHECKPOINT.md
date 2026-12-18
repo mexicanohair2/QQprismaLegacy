@@ -43,6 +43,14 @@ Audit and redact sensitive/provider-controlled authentication response data and 
 - No local compiler, CMake configure, unit test, CTest, OAuth integration test or Windows runtime test was executed.
 - Independent QA is pending; status remains needs_review.
 
+## Independent review and CI status
+
+- Three GitHub review submissions are recorded as `COMMENTED`; none is an approval.
+- Static reviewers reported no clear source-level blocker in the scoped redaction changes.
+- Reviewers requested accurate scope/checkpoint documentation, focused regression coverage where practical, and Windows MSVC build plus CTest evidence. The scope and file list in this checkpoint and PR body have now been updated to all eight source files plus this checkpoint.
+- No GitHub Actions workflow runs or combined status checks were returned for the latest inspected PR head.
+- PR remains Draft and `needs_review`; do not merge until required build/test evidence and approval are available.
+
 ## Risks and limitations
 
 - This is a focused authentication logging/diagnostic hardening change, not a complete authentication security fix.
