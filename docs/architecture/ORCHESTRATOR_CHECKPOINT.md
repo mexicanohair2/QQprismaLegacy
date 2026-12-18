@@ -436,3 +436,58 @@ Therefore, the checked source tree is currently C++23-dependent. A C++20 downgra
 ### Immediate next action
 
 Content can begin the five-file DependencyPlanner implementation now. Runtime still needs to acknowledge contract v0.2 and declare exact account/authentication file ownership before QQP-SEC-001 implementation. Architect will review new Content files and handle CMake/test registration after the implementation arrives. Continue to keep all PRs Draft and do not merge without explicit user approval.
+
+
+## 17. Live-state restore — 2026-12-18 (current session)
+
+### Repository and pull-request inventory
+
+- Repository identity re-confirmed: `mexicanohair2/QQprisma`; default/working base remains `develop`.
+- `develop` HEAD is still `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Open PRs #1–#9 were fetched individually. All nine are open Draft PRs; none is merged.
+- PR #4 head remains `4d2549b910fec201c722997cce351126408c7c2e`; compare is 17 ahead / 0 behind, exactly the three Master-owned documentation files.
+- PR #5 Content branch remains 9 ahead / 0 behind with exactly two documentation files. Its current PR body still incorrectly says 6 commits ahead. The Content contract still contains older wording referring to the shared contract as a proposal/pending Master approval in places; the five-file implementation authorization is now in PR #4 section 8 and handoff comments. Content should reconcile its stale metadata/document wording before treating the documents as final.
+- PR #6 Runtime baseline audit remains documentation-only, 6 ahead / 0 behind. No Runtime acknowledgement of contract v0.2 or exact account/authentication file ownership was found in PR #4 comments during this restore.
+- PR #8 remains 18 ahead / 0 behind with eight source files and one checkpoint; static COMMENT reviews are recorded, but no build/CTest/OAuth integration evidence exists.
+- PR #9 remains 2 ahead / 0 behind with one source file and one checkpoint; static COMMENT review is recorded, but no build/CTest/Windows runtime evidence exists.
+- PR #2 remains 70 ahead / 0 behind with Instance DNA source/tests. Previously recorded cross-platform path and bounded-read findings remain open pending author changes and re-review.
+- New branch `adapt/qqprisma-branding-source-map-20261218` was discovered: 5 ahead / 0 behind, two documentation-only files (`docs/BRANDING_ADAPTATION_SOURCE_MAP.md`, `docs/DEPENDENCY_SUBMODULE_LICENSE_AUDIT.md`). It is a separate branding/source-map workstream; Master did not edit or take ownership of it. It records unresolved identity, credential and asset-license decisions; no application code changes are present.
+
+### DependencyPlanner handoff re-check
+
+- All five approved Content implementation paths were checked on the live Content branch and are still absent:
+  - `launcher/modplatform/DependencyPlan.h`
+  - `launcher/modplatform/DependencyPlan.cpp`
+  - `launcher/modplatform/DependencyPlanner.h`
+  - `launcher/modplatform/DependencyPlanner.cpp`
+  - `tests/DependencyPlanner_test.cpp`
+- Therefore, implementation has not started at the latest fetched Content branch state. The API/file-ownership gate is approved, but no implementation or tests are claimed.
+- Runtime acknowledgement remains outstanding for the shared contract/DPAPI workstream. QQP-SEC-001 stays blocked; do not start shared SecretStore implementation before the agreed Runtime file ownership is explicit.
+
+### CI and independent verification
+
+- Combined commit-status lookups for `develop`, PR #2, #4, #5, #6, #8 and #9 heads returned empty status-check arrays.
+- Commit workflow-run lookup for the current `develop` SHA returned zero runs. Prior checkpoint evidence also records zero workflow runs for inspected PR heads.
+- This is no CI evidence, not a passing CI result. No local Windows/Qt compiler or test runner is available in this session; no build or CTest was executed.
+
+### Queue refresh
+
+| Task ID | Title | Priority | Status | Current next action |
+|---|---|---:|---|---|
+| QQP-SEC-001 | DPAPI protected token persistence + safe legacy migration | P0 | blocked | Obtain Runtime acknowledgement of contract v0.2 and exact account/auth file ownership. |
+| QQP-SEC-002 | OAuth log redaction | P0 | needs_review | Static reviews recorded; obtain Windows MSVC build/CTest and focused regression evidence. |
+| QQP-SEC-003 | Java checker environment-log redaction | P1 | needs_review | Static review recorded; obtain Windows build/CTest. |
+| QQP-CONT-001 | DependencyPlanner first implementation | P0 | queued / awaiting Content | Five-file implementation boundary approved; Content must push implementation and tests on its isolated branch. |
+| QQP-CONT-002 | Replace inherited Prism-only CurseForge credential path | P0 | blocked | Requires QQ-owned credential/distribution decision or fail-closed provider-disabled build. |
+| QQP-QA-001 | Instance DNA path and bounded-read fixes | P1 | needs_review | Author must fix cross-platform path validation and enforce byte budget during reads; add concurrent-growth and task-abort tests. |
+| QQP-CI-001 | Windows MSVC + MinGW build and CTest | P0 | blocked | No workflow runs/status checks or local Windows runner available; obtain external CI execution. |
+| QQP-ARCH-001 | C++20 brief vs C++23 source baseline | P1 | blocked | Source requires C++23; project owner decision remains required. |
+| QQP-DOC-001 | Shared contract acknowledgement | P1 | in_progress | Content acknowledgement is present; Runtime acknowledgement remains missing. |
+| QQP-PROD-001 | Hybrid product-reference requirements | P2 | queued | Product/version/source and owner decisions remain unspecified. |
+
+### Restore safety statement
+
+- No changes were made to `develop`, `main`, Bedrock PR #1, production data, or another repository.
+- No PR was merged, closed, or marked ready.
+- No source code, CMake, credentials, or runtime settings were changed.
+- This section is a factual checkpoint update on the Master architecture branch only.
