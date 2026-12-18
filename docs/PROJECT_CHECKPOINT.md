@@ -169,3 +169,13 @@ Correct Instance DNA scan scope to explicit approved roots and replace arbitrary
 
 ### Next action
 Run CMake configure/build and the focused Qt test target on a real build host or functioning CI runner; then obtain a fresh independent review of the current branch head. Keep PR #2 Draft until both checks are complete.
+
+
+### Final checkpoint refresh — 2026-12-18
+- Last observed working HEAD before this checkpoint commit: `7b36e47c6da70d93b2a8b1f6e00774ad1ccc6971`.
+- Branch comparison: 57 commits ahead, 0 behind `develop`.
+- Draft PR #2 points to the working branch head and remains open/unmerged. The latest PR fetch returned `mergeable=false`; do not infer mergeability from the branch compare alone. Recheck GitHub's PR mergeability after the next refresh.
+- GitHub Actions workflow runs: 0 returned.
+- The latest source contains 16 Qt test slots; source registration and test registration remain present.
+- The final two implementation commits in this session add canonical warning ordering and its regression coverage.
+- No tests/build were executed. Status remains `needs_review`.
