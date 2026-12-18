@@ -47,19 +47,19 @@ private slots:
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("mods/example.jar"), "mod"));
+        QVERIFY(writeFile(root.filePath("minecraft/mods/example.jar"), "mod"));
         QVERIFY(writeFile(root.filePath("config/private.toml"), "private config"));
         QVERIFY(writeFile(root.filePath("saves/world/level.dat"), "world"));
         QVERIFY(writeFile(root.filePath("documents/notes.txt"), "personal"));
 
         auto request = requestFor(root, {
-            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("minecraft/mods") },
         });
         auto manifest = QQSystems::createInstanceDNAManifest(request);
 
         QVERIFY(manifest.has_value());
         QCOMPARE(manifest->artifacts.size(), 1);
-        QCOMPARE(manifest->artifacts.first().relativePath, QStringLiteral("mods/example.jar"));
+        QCOMPARE(manifest->artifacts.first().relativePath, QStringLiteral("minecraft/mods/example.jar"));
         QCOMPARE(
             static_cast<int>(manifest->artifacts.first().category),
             static_cast<int>(QQSystems::InstanceDNAArtifactCategory::Mods));
@@ -69,11 +69,11 @@ private slots:
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("mods/zeta.jar"), "z"));
-        QVERIFY(writeFile(root.filePath("mods/alpha.jar"), "a"));
+        QVERIFY(writeFile(root.filePath("minecraft/mods/zeta.jar"), "z"));
+        QVERIFY(writeFile(root.filePath("minecraft/mods/alpha.jar"), "a"));
 
         auto request = requestFor(root, {
-            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("minecraft/mods") },
         });
         auto first = QQSystems::createInstanceDNAManifest(request);
         auto second = QQSystems::createInstanceDNAManifest(request);
@@ -125,10 +125,10 @@ private slots:
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("mods/example.jar"), "mod"));
+        QVERIFY(writeFile(root.filePath("minecraft/mods/example.jar"), "mod"));
 
         auto request = requestFor(root, {
-            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("minecraft/mods") },
         });
         auto first = QQSystems::createInstanceDNAManifest(request);
         request.capturedAtUtc = request.capturedAtUtc.addDays(1);
@@ -144,11 +144,11 @@ private slots:
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        const auto filePath = root.filePath("mods/example.jar");
+        const auto filePath = root.filePath("minecraft/mods/example.jar");
         QVERIFY(writeFile(filePath, "before"));
 
         auto request = requestFor(root, {
-            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("minecraft/mods") },
         });
         auto before = QQSystems::createInstanceDNAManifest(request);
         QVERIFY(before.has_value());
@@ -157,6 +157,20 @@ private slots:
         auto after = QQSystems::createInstanceDNAManifest(request);
         QVERIFY(after.has_value());
         QVERIFY(before->fingerprint != after->fingerprint);
+    }
+
+    void rejectsCategoryRelabelingOfConfigDirectory()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QVERIFY(writeFile(root.filePath("config/private.toml"), "private config"));
+
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("config") },
+        });
+        const auto result = QQSystems::createInstanceDNAManifest(request);
+        QVERIFY(!result.has_value());
+        QVERIFY(result.error().contains(QStringLiteral("approved Prism directory")));
     }
 
     void rejectsRootsOutsideInstance()
@@ -181,7 +195,7 @@ private slots:
         QVERIFY(root.isValid());
 
         auto request = requestFor(root, {
-            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("minecraft/mods") },
         });
         auto result = QQSystems::createInstanceDNAManifest(request);
 
@@ -196,12 +210,12 @@ private slots:
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("mods/real.jar"), "real"));
+        QVERIFY(writeFile(root.filePath("minecraft/mods/real.jar"), "real"));
         QVERIFY(writeFile(root.filePath("outside.jar"), "outside"));
-        QVERIFY(QFile::link(root.filePath("outside.jar"), root.filePath("mods/linked.jar")));
+        QVERIFY(QFile::link(root.filePath("outside.jar"), root.filePath("minecraft/mods/linked.jar")));
 
         auto request = requestFor(root, {
-            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("minecraft/mods") },
         });
         auto result = QQSystems::createInstanceDNAManifest(request);
 
@@ -233,11 +247,11 @@ private slots:
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("mods/one.jar"), "123456789"));
-        QVERIFY(writeFile(root.filePath("mods/two.jar"), "2"));
+        QVERIFY(writeFile(root.filePath("minecraft/mods/one.jar"), "123456789"));
+        QVERIFY(writeFile(root.filePath("minecraft/mods/two.jar"), "2"));
 
         auto request = requestFor(root, {
-            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("minecraft/mods") },
         });
         request.options.maxFileCount = 1;
         auto countLimited = QQSystems::createInstanceDNAManifest(request);
@@ -255,10 +269,10 @@ private slots:
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("mods/example.jar"), "mod"));
+        QVERIFY(writeFile(root.filePath("minecraft/mods/example.jar"), "mod"));
 
         auto request = requestFor(root, {
-            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("minecraft/mods") },
         });
         request.options.isCancelled = [] { return true; };
         auto result = QQSystems::createInstanceDNAManifest(request);
@@ -308,10 +322,10 @@ private slots:
         QTemporaryDir root;
         QVERIFY(root.isValid());
         const QByteArray payload(2 * 1024 * 1024 + 17, 'q');
-        QVERIFY(writeFile(root.filePath("mods/large.jar"), payload));
+        QVERIFY(writeFile(root.filePath("minecraft/mods/large.jar"), payload));
 
         auto request = requestFor(root, {
-            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("minecraft/mods") },
         });
         auto manifest = QQSystems::createInstanceDNAManifest(request);
         QVERIFY(manifest.has_value());
@@ -325,9 +339,9 @@ private slots:
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("mods/example.jar"), "data"));
+        QVERIFY(writeFile(root.filePath("minecraft/mods/example.jar"), "data"));
         auto request = requestFor(root, {
-            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("minecraft/mods") },
         });
         auto manifest = QQSystems::createInstanceDNAManifest(request);
         QVERIFY(manifest.has_value());
@@ -357,10 +371,10 @@ private slots:
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("mods/example.jar"), "data"));
+        QVERIFY(writeFile(root.filePath("minecraft/mods/example.jar"), "data"));
 
         auto request = requestFor(root, {
-            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("minecraft/mods") },
         });
         QQSystems::InstanceDNATask task(request);
         task.start();
@@ -374,10 +388,10 @@ private slots:
     {
         QTemporaryDir root;
         QVERIFY(root.isValid());
-        QVERIFY(writeFile(root.filePath("mods/example.jar"), "data"));
+        QVERIFY(writeFile(root.filePath("minecraft/mods/example.jar"), "data"));
 
         auto request = requestFor(root, {
-            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("minecraft/mods") },
         });
         request.components = {
             { QStringLiteral("fabric"), QStringLiteral("0.16"), true, false },
