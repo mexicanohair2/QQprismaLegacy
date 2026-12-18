@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -258,6 +259,24 @@ private slots:
         QVERIFY(changes.minecraftVersionChanged);
         QCOMPARE(changes.components.size(), 3);
         QCOMPARE(changes.artifacts.size(), 3);
+    }
+
+    void largeArtifactsAreHashedWithoutWholeFileLoading()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        const QByteArray payload(2 * 1024 * 1024 + 17, 'q');
+        QVERIFY(writeFile(root.filePath("mods/large.jar"), payload));
+
+        auto request = requestFor(root, {
+            { QQSystems::InstanceDNAArtifactCategory::Mods, root.filePath("mods") },
+        });
+        auto manifest = QQSystems::createInstanceDNAManifest(request);
+        QVERIFY(manifest.has_value());
+        QCOMPARE(manifest->artifacts.size(), 1);
+        QCOMPARE(
+            manifest->artifacts.first().sha256,
+            QString::fromLatin1(QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex()));
     }
 
     void serializesTypedV1SchemaWithoutAbsolutePaths()
