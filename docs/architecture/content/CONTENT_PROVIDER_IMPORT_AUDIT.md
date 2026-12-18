@@ -350,7 +350,7 @@ The first planner should be a deterministic, read-only graph builder over alread
 
 ### Test coverage added
 
-The Qt test source contains fixtures for provider-scoped and file-only identity, invalid identity, required ordering, shared transitive dependencies, optional preservation, unresolved required dependencies, cycles, incompatible and unknown compatibility, incompatible declarations, unclassified types, installed dependencies, node/edge/depth budgets, duplicate edges, deterministic ordering and invalid limits.
+The Qt test source contains fixtures for provider-scoped and file-only identity, invalid identity, required ordering, shared transitive dependencies, optional preservation, unresolved required dependencies, direct/self/transitive cycles, incompatible and unknown compatibility, incompatible selected/installed declarations, unclassified types, installed dependencies, node/edge/depth budgets, duplicate node/edge identities, missing references, exact declaration-to-target validation, deterministic ordering and invalid limits. There are currently 24 test slots; this is source coverage only, not an executed test result.
 
 ### Verification boundary
 
@@ -380,7 +380,7 @@ In `launcher/archive/ArchiveReader.cpp`, `ArchiveReader::parse(const std::functi
 Impact path:
 - `ArchiveReader::collectFiles()` uses this parser and can accept a partial file list after a read/header error.
 - `ExtractZipTask::extractZip()` uses the same parser for extraction and treats a successful `Result` as completed extraction.
-- A truncated/corrupt archive may therefore be reported as parsed/extracted successfully after only a prefix of its entries was processed. Import can continue with an incomplete staging tree.
+- A truncated/corrupt archive may therefore be reported as parsed/extracted successfully after only a prefix of its entries was processed. Import can continue with an incomplete staging tree. The separate `ArchiveReader::goToFile()` lookup loop has the same unchecked terminal-header condition; a read error can be collapsed into the ordinary `File not found` result instead of a parser error.
 
 **Required fix proposal (not implemented):**
 - Capture each `archive_read_next_header()` status explicitly.
@@ -389,7 +389,7 @@ Impact path:
 - Propagate other terminal statuses with a safe archive error.
 - Add fixtures for valid EOF, callback early-stop, truncated header stream and corrupted data stream; assert that only EOF/intentional stop succeeds.
 
-Evidence: `launcher/archive/ArchiveReader.cpp`, `ArchiveReader::parse` (the `while (readNextHeader() == ARCHIVE_OK)` loop and unconditional success return).
+Evidence: `launcher/archive/ArchiveReader.cpp`: `ArchiveReader::parse()` lines 227–247 (`while (readNextHeader() == ARCHIVE_OK)` followed by unconditional success) and `ArchiveReader::goToFile()` lines 95–115 (same loop followed by `File not found`).
 
 ### Finding B — extraction rollback does not explicitly track the currently failing entry
 
