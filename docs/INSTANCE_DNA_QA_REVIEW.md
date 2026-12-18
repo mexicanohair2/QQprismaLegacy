@@ -114,3 +114,22 @@ Reviewed the implementation after the Instance DNA artifact-root hardening chang
 - Independent dynamic QA: not completed.
 
 **Decision:** the previously reported P1 category/root confusion is addressed by the current source implementation, but QQSYS-001 remains `needs_review` until compilation, Qt tests and Windows runtime validation are executed. Do not merge PR #2.
+
+
+## Windows junction regression follow-up — 2026-12-18
+
+### Change
+- Added Windows-only Qt test `omitsWindowsDirectoryJunctionsAndRecordsWarning()` in `tests/InstanceDNA_test.cpp`.
+- The test creates a directory junction with Windows `mklink /J`, points it from the allowlisted Mods directory to a directory outside the instance, and asserts that the target file is not included and a `filesystem-link-omitted` warning is recorded.
+- The test uses a real Windows filesystem junction rather than relying on `QFile::link()`, which may not exercise the Windows reparse-point branch.
+
+### Verification
+- Test source re-read from GitHub after commit.
+- Windows-only code is guarded by `Q_OS_WIN`; the existing non-Windows symlink test remains under `#ifndef Q_OS_WIN`.
+- This test has **not** been compiled or executed. Windows runner validation remains outstanding.
+- The test does not prove that the Windows reparse-point branch passes at runtime.
+
+### Current decision
+- Static source status: junction regression coverage authored.
+- Runtime status: `needs_review`.
+- Keep PR #2 Draft and unmerged pending Windows build, Qt tests, and task-runner integration validation.
