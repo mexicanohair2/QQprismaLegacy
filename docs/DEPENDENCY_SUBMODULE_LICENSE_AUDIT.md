@@ -79,6 +79,28 @@ Pinned upstream evidence:
 5. Run a full file-header/license scan for libnbt++ and all retained legacy assets.
 6. Attach reproducible CI evidence before treating the dependency audit as release-ready.
 
-## 6. Checkpoint integrity
+
+## 7. Expanded libnbt++ source/header/test notice scan
+
+A follow-up scan inspected the file headers at the exact pinned revision `3538933614059f0f44388a2b16f3db25ce42285b`. The scan covered the upstream CMake project file, README, all listed C/C++ headers and source files under `include/` and `src/`, and the test CMake/header/source files.
+
+Results:
+
+- **38 C/C++ source, header, and test files** contained an explicit GNU LGPL notice in their file header.
+- **3 files** had no matching file-level license header:
+  - `include/io/zlib_streambuf.h`
+  - `test/data.h`
+  - `test/CMakeLists.txt`
+- The top-level `CMakeLists.txt` and `README.md` also had no matching file-level license header; these are project metadata/documentation rather than C++ implementation files.
+
+The absence of a file-level header is **not** a determination that a file is unlicensed or excluded from the upstream project's licensing. It is an attribution/provenance item that requires confirmation from the upstream maintainers or repository-level licensing policy before copying or modifying those specific files. Keep them unchanged until resolved, or replace them with independently authored equivalents only after checking technical and legal implications.
+
+This scan checks the presence of recognizable license notices, not authorship, originality, copyright ownership, or whether every embedded binary test fixture has independent licensing requirements. The binary files under `test/testfiles/` were not decoded or separately rights-reviewed.
+
+## 8. Revised license-scan status
+
+The earlier limited three-file sample is superseded by the expanded scan above for the inspected source/header/test set. The repository-level dependency audit remains incomplete: vcpkg package resolution, transitive dependency license expressions, asset rights, and binary fixture provenance are still open. No build or test run was performed.
+
+## 9. Checkpoint integrity
 
 This document is an audit artifact only. It does not change application code, dependency pins, submodule URLs, `develop`, production, or any open feature PR. No claim of build success, complete SBOM coverage, or independent QA is made.
