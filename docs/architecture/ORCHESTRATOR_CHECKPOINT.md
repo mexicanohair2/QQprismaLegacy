@@ -121,3 +121,28 @@ Sources:
 ### Queue update
 - `QQP-SEC-001`: design research advanced; status remains `queued` pending Runtime Engineer review, exact file ownership and API approval.
 - Build/CTest, DPAPI runtime, migration, logout deletion and Windows MSVC/MinGW verification remain `NOT TESTED`.
+
+
+## 10. Independent QA — PR #2 Instance DNA (static review)
+
+A read-only review was completed against all eight PR #2 changed paths, with focused inspection of `InstanceDNA.cpp`, `InstanceDNA.h`, `InstanceDNA_test.cpp` and both CMake registrations. A non-approval COMMENT review was submitted to PR #2 (review ID `6414408704`).
+
+### Findings
+
+1. **Cross-platform relative-path validation gap.** `isSafeRelativePath()` uses host-dependent `QDir::isAbsolutePath()` and does not explicitly reject Windows drive-qualified forms. On POSIX, a manifest value such as `C:/outside/file.jar` can remain unchanged by normalization and may pass the current predicate. Reject drive prefixes, UNC/device prefixes and alternate-separator absolute paths independent of host OS. Add POSIX and Windows regression tests.
+2. **Hash read loop can exceed the configured byte budget under concurrent growth.** The scan checks initial `QFileInfo::size()`, but `hashFile()` reads until EOF without enforcing `expectedSize` or remaining byte budget. The post-read metadata check only notices growth after the extra bytes have already been read. Bound bytes read during the loop and fail immediately on growth/replacement; add a mutation test.
+3. **Task cancellation coverage gap.** Current test invokes the synchronous cancellation callback; it does not exercise `InstanceDNATask::abort()` while a task is running or assert terminal cancellation state.
+4. **Large-file coverage is limited.** The 2 MiB test proves chunked hashing, not near-limit or concurrent mutation behavior.
+
+### QA status
+
+- Static source review: completed for the reviewed paths.
+- Findings: 2 implementation hardening findings + 2 test/coverage gaps.
+- Review decision: COMMENT only; no approval.
+- PR #2 remains Draft / `needs_review`.
+- No build, Qt test, Windows MSVC/MinGW test or Linux CI was executed. Do not mark the PR passed.
+
+### Queue update
+
+- `QQP-QA-001`: `needs_review`; findings delivered to PR #2. Next action belongs to the PR author: fix the two findings and add regression tests, then request another independent review with Windows and Linux CI evidence.
+- Architect must not edit PR #2 files concurrently with the PR author. No changes were made to PR #2 branch or `develop`.
