@@ -48,11 +48,13 @@ Audit and redact sensitive/provider-controlled authentication response data and 
 
 ## Independent review and CI status
 
-- Three GitHub review submissions are recorded as `COMMENTED`; none is an approval.
+- Four GitHub review submissions are recorded as `COMMENTED`; all are authored by `mexicanohair2`, so they are not independent reviewer approvals.
 - Static reviewers reported no clear source-level blocker in the scoped redaction changes.
 - Reviewers requested accurate scope/checkpoint documentation, focused regression coverage where practical, and Windows MSVC build plus CTest evidence. The scope and file list in this checkpoint and PR body have now been updated to all eight source files plus this checkpoint.
-- No GitHub Actions workflow runs or combined status checks were returned for the latest inspected PR head.
-- PR remains Draft and `needs_review`; do not merge until required build/test evidence and approval are available.
+- GitHub Actions lookup for current PR head `759f8bf9e4086856fb456f773f3f089a1bfe2124` returned zero workflow runs.
+- Latest GitHub compare against `develop`: 20 commits ahead, 0 behind; nine changed paths (eight source files plus this checkpoint).
+- Latest PR metadata reports `mergeable: true`; this is only GitHub's mergeability calculation and does not replace review or test evidence.
+- PR #8 remains Draft and `needs_review`; do not merge until required build/test evidence and approval are available.
 
 ## Risks and limitations
 
