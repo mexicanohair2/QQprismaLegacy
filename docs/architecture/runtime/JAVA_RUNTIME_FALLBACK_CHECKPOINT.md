@@ -99,3 +99,12 @@ Follow-up hardening: the update-preservation check verifies the actual Java exec
 ## Next action
 
 Coordinate with Architect on the smallest test seam and registration boundary for AutoInstallJava regression coverage. After approval, add focused tests and obtain Windows MSVC build/CTest evidence. Keep Draft and unmerged pending those checks and independent review.
+
+## Final restore after source verification (2026-12-18)
+
+- Source commit: 137453309793b66c6ee0775f24db20ae2a2bbe38; checkpoint commit before this final note: 5bfdb4243454ab1bc86148c23f0ba1aec1507684.
+- At that pre-note branch tip, compare against develop reported 11 commits ahead / 0 behind and exactly the same two changed paths.
+- PR #10 remained Draft and unmerged; latest metadata reported mergeable false. No reason for this value was established.
+- Workflow runs for the exact pre-note head returned zero.
+- Source was fetched back and confirmed: Unknown metadata does not delete the runtime; update preservation requires the Java executable; runtime task failure cleans the incomplete candidate before retrying.
+- No compile, CTest, live download, cancellation, or Windows execution was performed.
