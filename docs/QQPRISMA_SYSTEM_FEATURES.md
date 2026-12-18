@@ -265,3 +265,25 @@ A first read-only implementation slice is now present on `feature/qqprisma-syste
 - Draft PR #2: https://github.com/mexicanohair2/QQprisma/pull/2
 - The PR currently reports `mergeable_state=clean` against develop. It is not merged.
 - Bedrock PR #1 remains separate and open Draft. Both branches modify the two CMake integration files; their registrations are at different locations in the current files, but combined integration still requires a fresh conflict/diff check.
+
+
+## Instance DNA follow-up implementation — 2026-12-18
+
+The implementation has progressed beyond the first static QA baseline. The following source-level changes are now present on `feature/qqprisma-system-features`:
+
+- Replaced whole-instance blacklist traversal with explicit, typed artifact roots for mods, jar mods, resource packs, shader packs and texture packs. The Prism adapter supplies these roots; config, worlds, logs, caches, screenshots and arbitrary documents are not scanned by default.
+- Added a typed metadata builder using the instance UUID, PackProfile component IDs/versions/enabled/dependency-only state, Minecraft component version and Java version fields. No generic caller-supplied JSON metadata is included.
+- Added canonical path containment checks, symlink omission warnings, Windows reparse-point detection, bounded directory/entry/file/byte traversal, and cooperative cancellation between entries and hash chunks.
+- Added a Task adapter, schema-v1 parser with fingerprint verification, deterministic component/artifact comparison, structured warnings, capture timestamp and category metadata.
+- Canonical JSON serialization now sorts component and artifact records even when a caller constructs a manifest with unsorted lists. Hashing opens the resolved canonical file path rather than the original directory-entry path to narrow symlink replacement exposure.
+- Added tests for explicit allowlist boundaries, symlink omission on non-Windows, scan limits, cancellation, comparison, parser tampering, large streamed files, task completion, privacy of serialized paths and canonical ordering.
+
+### Remaining verification limits
+
+- These are source-level changes only. CMake configure, compilation, Qt test execution and Windows runtime tests have not been performed.
+- GitHub Actions currently returns no workflow runs for the working branch head; no passing CI result exists.
+- Concurrent-change detection compares canonical path, file size and last-modified timestamp before/after hashing. It is best-effort, not an atomic filesystem snapshot or stable file-handle identity guarantee.
+- The Task adapter supports cooperative cancellation. Callers must submit it through Prism's task runner for background execution; direct `start()` runs on the calling thread.
+- No UI, history persistence, restore/export/import or AI integration is included.
+
+Status remains **needs_review** until a real build/test run and a fresh independent review of the updated source are available.
