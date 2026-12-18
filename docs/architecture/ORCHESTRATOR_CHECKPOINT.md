@@ -768,3 +768,58 @@ Content can begin the five-file DependencyPlanner implementation now. Runtime st
 - No PR was merged, closed or marked ready.
 - No secrets, production data, Bedrock code or external repository were touched.
 - Master changed only the architecture/checkpoint documentation on its own PR #4 branch during this session.
+
+## 26. Live restore and DependencyPlanner QA refresh — 2026-12-18
+
+### Identity and repository state
+- Project remains QQPrisma; repository mexicanohair2/QQprisma; default/work branch develop.
+- Repository search confirms the exact repository and default branch.
+- PR base SHA remains develop = ca9f06ffbd768a261913b4b8791a84550c901584; PR #5 compare confirms 35 commits ahead / 0 behind. No develop update was observed.
+- Open PR inventory is #1–#12; all are Draft and unmerged. PR #1 Bedrock remains outside Master scope and untouched.
+
+### Current Master and Content heads
+- PR #4 Master branch architecture/functional-matrix-contract-20261218: HEAD d26de7131c8495acbfead60be9c03ebfb9773d0c, 29 ahead / 0 behind before this checkpoint refresh; exactly three documentation paths.
+- PR #5 Content branch feature/content-lifecycle-foundation: HEAD faaaf6efae391283f57bd4a5a3cc51e0caa05ecf, 35 ahead / 0 behind; exactly seven paths (two docs + five DependencyPlanner implementation/test files).
+- PR #12 ArchiveReader branch remains 2e5360174fae459858ef7105ae0160ad2a009956, 6 ahead / 0 behind; exactly three paths.
+
+### PR #5 — independent DependencyPlanner review
+- Re-fetched live DependencyPlanner.cpp (blob afea2e7961331bde3e03cc7487e8b1b80429622f) and DependencyPlanner_test.cpp (blob dace76a1871ef71736af8eb89b8669b891bd9ff8) at the current Content branch.
+- Confirmed the implementation preflights compatibility for every deliberately supplied input.nodes candidate. This matches shared contract section 8.4.5; OPTIONAL candidates are not exempt from compatibility preflight.
+- Confirmed 28 Qt test slots in the test source. It now includes:
+  - compatible OPTIONAL preservation without adding the optional candidate to installOrder;
+  - incompatible OPTIONAL candidate produces blocking IncompatibleArtifact, while the candidate remains absent from installOrder;
+  - unknown-metadata OPTIONAL candidate produces blocking UnknownCompatibility, while the candidate remains absent from installOrder.
+- The previously recorded checkpoint statement that these two OPTIONAL regression tests were still missing is stale and is superseded by this section.
+- Static review found the all-supplied-node compatibility loop and the new regression assertions consistent with the approved contract. This is source review only.
+- PR #5 body still says tests are not registered because tests/CMakeLists.txt is Architect-owned. No shared CMake registration change is included in the seven-file PR scope.
+- Compare confirms 35 ahead / 0 behind and exactly seven changed paths. No build, CTest, provider integration, Windows CI or dynamic execution is claimed. Independent QA remains needs_review pending coordinated test registration and actual execution.
+
+### Runtime contract acknowledgement
+- Re-fetched PR #6 discussion. It contains Master requests for Runtime to acknowledge shared contract v0.2 and identify the exact Runtime-owned account/authentication file list.
+- No Runtime acknowledgement or ownership list was present in the returned PR #6 comments. QQP-SEC-001 DPAPI SecretStore remains blocked; no account/authentication source changes were made.
+
+### CI and verification
+- Queried GitHub Actions pull_request workflow runs for the currently recorded heads of PR #2, #4, #5, #8, #9, #10, #11 and #12. Each returned an empty workflow-run list.
+- No CI pass, Qt build or CTest pass is claimed. Prior local environment limitation remains: Qt6Core is not installed/discoverable; no local QQPrisma checkout or Windows runner is available.
+- Static source review and GitHub metadata checks are the only verification performed in this refresh.
+
+### Queue corrections
+| Task ID | Priority | Status | Next action |
+|---|---:|---|---|
+| QQP-CONT-001 DependencyPlanner | P0 | needs_review | Master coordinates test registration only after confirming current CMake ownership; obtain actual Qt build/CTest and independent runtime evidence. OPTIONAL preflight regression source cases are now present. |
+| QQP-SEC-001 DPAPI SecretStore | P0 | blocked | Runtime must acknowledge contract v0.2 and post exact account/authentication file ownership. |
+| QQP-CONT-002 CurseForge credential model | P0 | blocked | Owner decision remains required: QQ-owned credential/distribution or fail-closed provider-disabled build. |
+| QQP-CI-001 Windows MSVC/MinGW CI | P0 | blocked | Obtain a real Windows runner/workflow and actual build/CTest evidence. |
+| QQP-SEC-002 OAuth redaction | P0 | needs_review | Focused tests and Windows build/CTest; source review does not establish runtime correctness. |
+| QQP-ARCHIVE-001 ArchiveReader | P1 | needs_review | Run six Qt tests on Windows and Linux; C API fixture checks are not a substitute. |
+| QQP-QA-001 Instance DNA | P1 | needs_review | Recheck path safety/bounded reads and task-abort/concurrent-growth coverage; obtain Windows test evidence. |
+| QQP-SEC-003 Java checker redaction | P1 | needs_review | Windows build/CTest. |
+| QQP-RUNTIME-001 Java fallback | P1 | needs_review | Architect-approved test seam, focused fallback tests and Windows build/CTest. |
+| QQP-ARCH-001 C++20 vs C++23 | P1 | blocked | Owner decision; source currently requires C++23 std::expected. |
+| QQP-DOC-001 Shared contract acknowledgement | P1 | in_progress | Content acknowledgement is present; Runtime acknowledgement remains outstanding. |
+| QQP-PROD-001 Hybrid product reference | P2 | queued | Product/version/source and owner decisions remain unspecified. |
+
+### Scope and safety
+- No changes to develop, main, Bedrock PR #1, production or any other repository.
+- No PR merged, closed or marked ready.
+- This refresh updates only the Master-owned checkpoint on PR #4 branch.
