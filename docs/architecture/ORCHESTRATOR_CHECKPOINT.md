@@ -170,3 +170,89 @@ References:
 ## 12. Task tracking adapter limitation
 
 A GitHub Issue creation attempt for `QQP-SEC-001` returned HTTP 410: “Issues has been disabled in this repository.” No issue was created. The durable task queue therefore remains in this versioned checkpoint and PR #4; do not retry issue creation unless repository settings change.
+
+
+## 13. Restore update — 2026-12-18 (supersedes earlier PR/queue snapshot above)
+
+### Fresh GitHub state
+
+- Canonical repository: mexicanohair2/QQprisma; default branch: develop.
+- develop HEAD remains ca9f06ffbd768a261913b4b8791a84550c901584.
+- The root CMakeLists.txt still sets CMAKE_CXX_STANDARD 23. The product brief's C++20 statement remains unresolved; no standard change was made.
+- Branches verified:
+  - architecture/functional-matrix-contract-20261218: 4d0226096b0d2ec007ee88c5bad4e318fa166daa after the contract decision update.
+  - feature/qqprisma-system-features: ce2057d768b9e8bd04cea4f1df14f2248efcd9e5.
+  - feature/content-lifecycle-foundation: ae39b06cdd5c2c58e17a41f26eaa69c39712d8ba.
+  - runtime/runtime-baseline-audit-20261218: 900d400086fcfaecb4f74ed961f9a3868c1c59b3.
+  - docs/hybrid-reference-direction-20261218: 94e698196919d4293acb9b2112e73ea0599523ab.
+  - docs/source-security-audit-20261218: 8f3637721482a7b1f60c56f1c231ca4f36423bbd.
+  - adapt/qqprisma-branding-source-map-20261218: cc8b21b5923c0c8a8326799b95efa50f26747b66.
+- PR #4 now has 11 commits ahead of develop and 0 behind. Other branch comparisons at restore: PR #2 70 ahead / 0 behind; PR #5 7 ahead / 0 behind; PR #6 6 ahead / 0 behind; PR #7 1 ahead / 0 behind.
+- All seven open PRs (#1–#7) are Draft. None was merged, closed, retargeted or modified during restore except the documentation update on PR #4's existing branch.
+- PR #1 remains Bedrock-only and out of current Java scope. Do not modify it.
+- PR #2 has 8 changed paths: Instance DNA source/header, tests, two CMake registrations and three docs.
+- PR #3 remains the source/license/security audit documentation PR.
+- PR #4 contains the functional matrix, shared contract and this checkpoint.
+- PR #5 contains Content & Lifecycle contract/provider-import audit documentation only.
+- PR #6 contains Runtime baseline/authentication audit and checkpoint documentation only.
+- PR #7 contains product-reference direction documentation only.
+
+### CI and execution verification
+
+- GitHub Actions workflow runs queried for develop and the current feature PR heads returned no runs.
+- Combined commit statuses for develop and PR #2, #4, #5, #6 and #7 returned no status entries.
+- No local checkout, Qt SDK, Windows runner, PowerShell runtime or Windows Minecraft installation is available in this session.
+- No CMake configure, compilation, CTest, OAuth transaction, DPAPI call or game launch was executed.
+- Empty CI/status results are NOT TESTED, not PASS.
+- Repository metadata confirms GitHub Issues remain disabled. The Markdown checkpoint and PRs remain the available durable tracking records.
+- No persistent scheduler, worker service, independent QA daemon or autonomous execution without an active session has been implemented or verified.
+
+### Master architecture decision — QQP-SEC-001
+
+The shared functional contract was updated to version 0.2 on this branch.
+
+- Master approved DPAPI CurrentUser as the Windows protected-store architecture for implementation.
+- Windows Credential Manager generic credentials were not selected because the 2560-byte credential-blob ceiling constrains the complete token bundle.
+- The selected design uses a platform-neutral SecretStore boundary and a Windows DPAPI adapter, current-user scope, CRYPTPROTECT_UI_FORBIDDEN, no CRYPTPROTECT_LOCAL_MACHINE, a generated random secretRef, versioned ciphertext records and atomic ciphertext replacement.
+- The API contract covers complete-bundle write/replace, read and delete; typed errors; safe migration; no plaintext fallback; no secrets in generic JSON/logs/backups/exports/diagnostics; and best-effort memory zeroization.
+- Runtime Engineer owns account persistence/authentication integration and migration orchestration. Architect owns the shared SecretStore interface, typed error contract, adapter design and shared CMake/test coordination.
+- Runtime and Content engineers must acknowledge the updated contract and declare file ownership before it is treated as the fully shared implementation authority.
+- This is an approved architecture decision only. No SecretStore code exists yet; no DPAPI behavior or migration has been tested.
+
+### Additional source-level security findings from PR #6 audit
+
+- Authorization-code flow uses Qt NetworkAuth 6.8+ whose QOAuth2AuthorizationCodeFlow defaults to PKCE S256 and validates callback state. Application code does not explicitly pin S256; Runtime should set it explicitly and test the request/callback behavior.
+- Device-code grant is separate and needs its own polling/error/HTTPS review.
+- Runtime audit reports OAuth error handlers currently log raw response bodies. This must be sanitized before release; never log raw provider response payloads.
+- No live OAuth transaction or security test was run.
+
+### Content/provider audit findings from PR #5
+
+- Existing Modrinth and Flame/CurseForge adapters, pack import/export tasks, dependency task, mod inventory and world/log parsing foundations were identified.
+- Dedicated backup catalogue/retention, config history, persistent mod sets, confidence-scored diagnosis and a generic dependency operation planner were not confirmed in the inspected tree; this is not proof that no partial utility exists.
+- The audit notes that the current CMake source contains a CurseForge key identified upstream as Prism-specific. It must not be shipped in a QQPrisma derivative. A QQPrisma-owned credential path and provider-terms review are release prerequisites. Do not copy or reuse the inherited key.
+- PR #5 is documentation/audit only; no provider code or import/export behavior has been changed or tested.
+
+### Current task queue
+
+| Task ID | Title | Priority | Owner | Status | Next action |
+|---|---|---:|---|---|---|
+| QQP-SEC-001 | DPAPI-backed protected token persistence | P0 | Architect + Runtime | queued | Runtime acknowledges contract, declares exact files, then opens an implementation branch. |
+| QQP-SEC-002 | OAuth hardening and diagnostic redaction | P0 | Runtime | in_progress | Explicitly pin S256, review device-code flow and replace raw response-body logging with redacted safe diagnostics; add focused tests. |
+| QQP-CONT-001 | Provider/dependency/import-export audit | P0 | Content | needs_review | Review PR #5 audit, verify source mappings and acknowledge shared contract; no implementation claim. |
+| QQP-CONT-002 | Replace inherited Prism-only CurseForge credential path | P0 | Content + Architect | blocked | Define QQ-owned credential configuration and release behavior; never reuse inherited credential. |
+| QQP-QA-001 | Independent Instance DNA PR #2 review | P1 | Architect / independent QA | needs_review | Author must fix path-prefix and bounded-read findings, add cancellation/mutation tests, then request review with CI evidence. |
+| QQP-CI-001 | Windows MSVC + MinGW build and CTest | P0 | Architect / CI owner | blocked | No workflow runs, statuses, local runner or workflow-dispatch action available in this session. |
+| QQP-ARCH-001 | Resolve C++20 brief vs C++23 source baseline | P1 | Architect + project owner | blocked | Audit C++23 feature use and Prism upstream requirements; obtain owner decision before changing CMake. |
+| QQP-DOC-001 | Shared contract acknowledgement | P1 | Architect + Runtime + Content | needs_review | PR #4 v0.2 is Master-approved; both workstreams must acknowledge boundaries and file ownership. |
+| QQP-PROD-001 | Verify hybrid product reference requirements | P2 | Architect + product owner | queued | PR #7 records references; Dawn product/version/source is still unspecified, so do not guess window dimensions. |
+
+### Next execution order
+
+1. Runtime acknowledges PR #4 v0.2 and declares the exact account/authentication files for QQP-SEC-001/002.
+2. Runtime implements protected persistence and OAuth redaction on a dedicated branch without overlapping Content or Architect-owned files.
+3. Content acknowledges the contract and continues its provider/import audit without editing Runtime or shared CMake files.
+4. PR #2 author addresses the independent review findings; Architect re-reviews only after a new commit and test evidence.
+5. Obtain actual Windows MSVC and MinGW CI results before treating P0 security work or PR #2 as verified.
+6. Keep PRs Draft and do not merge without explicit user approval.
+
