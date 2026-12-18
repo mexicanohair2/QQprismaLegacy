@@ -179,3 +179,56 @@ Run CMake configure/build and the focused Qt test target on a real build host or
 - The latest source contains 16 Qt test slots; source registration and test registration remain present.
 - The final two implementation commits in this session add canonical warning ordering and its regression coverage.
 - No tests/build were executed. Status remains `needs_review`.
+
+
+## Autonomous orchestrator restore — 2026-12-18
+
+### Project identity and scope
+- Project: QQPrisma.
+- Repository: `mexicanohair2/QQprisma`.
+- Working/base branch: `develop`.
+- Mission: Prism-based Minecraft Java Edition launcher for Windows.
+- Bedrock is outside the current project scope. PR #1 remains a separate open Draft and was not modified.
+- No other QQ project was accessed.
+
+### Verified GitHub state
+- `develop` HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- `develop` remains unchanged during this session.
+- QQ Systems branch: `feature/qqprisma-system-features`.
+- Latest QQ Systems branch HEAD: `f72edbca3de1e0f7e1aa1e7784336c7d8cb5bc30`.
+- Branch comparison: 59 commits ahead, 0 behind `develop`.
+- PR #2: open, Draft, unmerged; latest GitHub PR metadata reports mergeable=true. No merge was performed.
+- Source/security audit branch: `docs/source-security-audit-20261218`.
+- PR #3: open, Draft, unmerged; one audit document, no code changes.
+- PR #1: open, Draft, unmerged; Bedrock work is outside current scope and untouched.
+
+### Work completed
+- Revalidated repository identity, default branch, branch list, open PRs, current HEADs and repository permissions.
+- Inspected PR #2 current implementation, test source and CMake registrations.
+- Confirmed the current PR #2 implementation now has explicit artifact roots, typed Prism metadata, bounded SHA-256 streaming, cooperative cancellation, comparison, parser validation and Windows reparse-point checks. Earlier QA findings describing their absence were based on an older source baseline.
+- Compared Prism API use against current `develop` headers and confirmed the referenced MinecraftInstance/PackProfile accessors exist.
+- Replaced stale `docs/INSTANCE_DNA_QA_REVIEW.md` with a current static QA report. The refreshed report identifies a remaining P1: the service accepts caller-supplied artifact roots and does not itself bind each category to its expected Prism directory. It also records unverified Windows runtime and task-runner integration.
+- Committed the QA refresh as `f72edbca3de1e0f7e1aa1e7784336c7d8cb5bc30`.
+
+### Files changed in this session
+- `docs/INSTANCE_DNA_QA_REVIEW.md` — refreshed current-HEAD static review.
+- `docs/PROJECT_CHECKPOINT.md` — this checkpoint.
+
+### Verification
+- GitHub repository/branch/PR reads: completed.
+- Current PR #2 source and test static review: completed.
+- Prism API header cross-check: completed.
+- CMake source/test registration: verified in PR branch.
+- Qt tests: not executed.
+- CMake configure/build: not executed.
+- GitHub Actions workflow runs for PR #2 head: none returned.
+- Windows runtime/reparse-point validation: not executed.
+- Dynamic independent QA: not completed.
+- No changes were made to `develop`, production, secrets, or other branches.
+
+### Current risks and next task
+1. P1: enforce category-to-approved-directory mapping inside the Instance DNA service, not only in the trusted request builder; add a negative test that attempts to label `config/` as Mods.
+2. Run CMake configure/build and Qt tests on a real Windows build host or functioning CI runner.
+3. Add Windows junction/reparse-point runtime coverage and a task-runner integration test.
+4. Re-review the resulting commit and update PR #2 status. Keep it Draft and do not merge without explicit user approval.
+5. Continue the source audit backlog in PR #3 separately; exact 16x Launcher repository remains unidentified.
