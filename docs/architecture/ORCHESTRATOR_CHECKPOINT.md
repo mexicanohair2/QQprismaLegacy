@@ -1073,3 +1073,23 @@ This section supersedes earlier queue entries where they conflict with the curre
 
 ### Next execution step
 Continue Runtime/Architect coordination for account migration, then obtain actual Windows CI evidence for PR #14. Do not mark the P0 token-persistence task complete until the JSON read-back proves that no token or token-extra values remain and protected-store read-back succeeds.
+
+---
+
+## 32. SecretStore record-binding finding resolution — 2026-12-18
+
+This section supersedes the earlier open P2 ciphertext/reference-substitution finding recorded in section 31 of this checkpoint.
+
+- Earlier finding: DPAPI optional entropy was null, so a valid encrypted record copied from secretRef A to secretRef B could be read under B. This was a real source-level isolation gap.
+- Fixed in PR #14 by deriving domain-separated optional entropy from the canonical lowercase UUID secret reference and passing the same DATA_BLOB to both CryptProtectData and CryptUnprotectData.
+- Added Windows regression test rejectsCiphertextCopiedToAnotherSecretReference(), which copies the encrypted record from one UUID filename over another and asserts that reading under the destination UUID fails.
+- Relevant commits: 07810c59ee44321d1f4d4891b135eeaab6fdb58a (DPAPI reference binding), 663db33e36e777645ce1aa11c1f75dc93e2889d9 (cross-reference regression test), and cc7ce61aed34f155b1ac23d5021b07fe41b7355c (implementation checkpoint update).
+- Fetch-back from the PR branch confirms the entropy helper, both DPAPI call arguments, and the Windows regression test are present.
+- The earlier static finding is therefore addressed in source. It is not runtime-verified: the test has not been compiled or executed on Windows, and cross-user behavior remains untested.
+- PR #14 remains Draft, open and unmerged. Current branch HEAD at this update: cc7ce61aed34f155b1ac23d5021b07fe41b7355c; 17 commits ahead / 0 behind develop.
+- P0 account persistence migration remains separate and unresolved: AccountData/AccountList still serialize tokens into accounts.json on develop until Runtime integrates the protected store and proves no plaintext fields remain.
+
+### Updated disposition
+- SecretStore adapter: IMPLEMENTED, UNVERIFIED; source-level record/reference binding gap addressed; Windows build/CTest and cross-user QA still required.
+- Account token persistence migration: BLOCKED for release pending Runtime implementation and migration verification.
+- No PR merge, release, production change or develop/main write was performed.
