@@ -946,3 +946,12 @@ Content can begin the five-file DependencyPlanner implementation now. Runtime st
 
 ### Next Architect action
 Publish the exact shared transaction and SecretStore API/file ownership after mapping the existing Prism filesystem/task abstractions. For Java fallback, do not approve in-place cleanup or `FS::move()` as a substitute for staged replacement. Keep PR #10 Draft until the existing-runtime preservation tests, deterministic fallback tests and platform build evidence exist.
+
+
+## 30. OAuth redaction independent static re-review — 2026-12-18
+
+- Re-fetched all eight changed authentication source files on PR #8 at HEAD `c0bf3597c86ada01b8c6c672c6d0205ba8bbb625`; current compare is 25 commits ahead / 0 behind, with exactly eight source files plus the Runtime checkpoint (nine paths).
+- Static inspection found no raw HTTP response-body logging or provider-controlled OAuth `error_description` forwarded into logs in the reviewed paths.
+- Remaining `MSAStep` and `MSADeviceCodeStep` warnings use fixed messages. Remaining `QNetworkReply::error()` diagnostics report the enum/code rather than free-form `errorString()`. `Json::requireDocument/requireObject` error strings contain parser offset/reason metadata, not response payload bytes.
+- Posted a Master COMMENT review anchored to the exact PR #8 head: review ID `6416751411`. No source changes were made by Master.
+- This is static source review only. No log-capture regression tests, OAuth PKCE/callback/state tests, build, CTest, live Microsoft authentication or Windows runtime test were run. PR #8 correctly keeps PKCE and callback/state tests outstanding; remain Draft / needs_review.
