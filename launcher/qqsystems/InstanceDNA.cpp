@@ -298,6 +298,9 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
         if (isCancelled(request.options))
             return std::unexpected(QStringLiteral("Instance DNA scan cancelled"));
 
+        if (!QDir::isAbsolutePath(artifactRoot.absolutePath))
+            return std::unexpected(QStringLiteral("Allowlisted artifact roots must be absolute paths"));
+
         const QFileInfo rootInfo(artifactRoot.absolutePath);
         if (!rootInfo.exists() || !rootInfo.isDir()) {
             manifest.warnings.append({
@@ -475,6 +478,10 @@ InstanceDNAComparison compareInstanceDNAManifests(
                     uid,
                     oldComponent.version,
                     newComponent.version,
+                    oldComponent.enabled,
+                    newComponent.enabled,
+                    oldComponent.dependencyOnly,
+                    newComponent.dependencyOnly,
                 });
             }
         }
