@@ -229,3 +229,39 @@ Do not expose unrestricted filesystem paths or arbitrary read/write commands to 
 ### 9.8 Integration constraint
 
 At the time of this contract, Bedrock PR #1 modifies both `launcher/CMakeLists.txt` and `tests/CMakeLists.txt`. Instance DNA source and test registration must not overwrite or drop those changes. Before source registration, re-fetch both files from the current Bedrock branch and coordinate an additive integration. The service implementation may be developed in isolated files, but it is not considered integrated or complete until it is registered, compiled and tested.
+
+
+## Implementation update — Instance DNA v1 engine (2026-12-18)
+
+A first read-only implementation slice is now present on `feature/qqprisma-system-features` and proposed in Draft PR #2.
+
+### Added implementation
+
+- `launcher/qqsystems/InstanceDNA.h/.cpp`: standalone `QQSystems::createInstanceDNAManifest` API and version-1 manifest model.
+- `tests/InstanceDNA_test.cpp`: Qt tests for deterministic ordering/output, content-change sensitivity, exclusions, invalid roots/IDs/limits, byte and file-count bounds, and JSON schema/fingerprint fields.
+- `launcher/CMakeLists.txt` and `tests/CMakeLists.txt`: source and test registration on the QQ Systems branch.
+
+### Current behavior
+
+- SHA-256 is streamed in 1 MiB chunks; the scanner does not load whole files into memory.
+- File inventory is sorted by normalized relative path before canonical JSON payload hashing.
+- Worlds/saves, logs, crash reports, screenshots, caches, backups, temporary folders and native runtime folders are excluded by default.
+- Symlink files are skipped; canonical paths resolving outside the canonical instance root are skipped.
+- File-count and total-byte limits fail the whole scan rather than returning an incomplete manifest.
+- Open/read failures and files whose size or modification timestamp changes during hashing fail the whole scan.
+- Manifest metadata is caller-supplied. The fingerprint identifies the manifest bytes; it does not establish file trust or safety.
+
+### Scope limitations / follow-up
+
+- This is a synchronous service API. UI callers must execute it through Prism's existing Task infrastructure; no UI wiring is included.
+- Automatic metadata extraction from PackProfile, Java runtime and launch settings is not yet connected.
+- History persistence, comparison UI, export/import and restoration are intentionally not included.
+- Windows junction/reparse-point behavior, large real-world instances and actual filesystem read-error handling still require runtime validation.
+- No local build or Qt test run has been performed. GitHub Actions has returned no workflow runs for the new PR head as of this checkpoint.
+- Independent QA status: `needs_review`.
+
+### Pull request / parallel work
+
+- Draft PR #2: https://github.com/mexicanohair2/QQprisma/pull/2
+- The PR currently reports `mergeable_state=clean` against develop. It is not merged.
+- Bedrock PR #1 remains separate and open Draft. Both branches modify the two CMake integration files; their registrations are at different locations in the current files, but combined integration still requires a fresh conflict/diff check.
