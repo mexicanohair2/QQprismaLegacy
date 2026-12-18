@@ -54,7 +54,7 @@ The project's root `vcpkg.json` declares these manifest dependencies:
 - `tomlplusplus`
 - `zlib`
 
-The manifest as inspected does not declare a `builtin-baseline` or per-dependency version constraints. The vcpkg submodule itself is pinned, but the manifest does not provide an explicit, independently readable version lock for each package. A complete package-level license/SBOM inventory must therefore resolve the actual ports and transitive dependencies from this pinned vcpkg revision and the target platform/triplet.
+The root manifest does not declare a `builtin-baseline` or per-dependency version constraints, but the repository **does** provide a separate `vcpkg-configuration.json` with a default-registry baseline. The configuration pins the Microsoft vcpkg registry to commit `2d6a6cf3ac9a7cc93942c3d289a2f9c661a6f4a7`. The vcpkg tool submodule itself is separately pinned to `908da3a305a0a8028d9602ab241b433652b3df69`. These are distinct pins serving different purposes.
 
 Pinned upstream evidence:
 - https://github.com/microsoft/vcpkg/tree/908da3a305a0a8028d9602ab241b433652b3df69
@@ -101,6 +101,36 @@ This scan checks the presence of recognizable license notices, not authorship, o
 
 The earlier limited three-file sample is superseded by the expanded scan above for the inspected source/header/test set. The repository-level dependency audit remains incomplete: vcpkg package resolution, transitive dependency license expressions, asset rights, and binary fixture provenance are still open. No build or test run was performed.
 
-## 9. Checkpoint integrity
+
+## 9. vcpkg baseline and CI triplet correction
+
+The earlier wording that implied there was no package baseline was incomplete. A separate `vcpkg-configuration.json` exists on `develop`; it defines the default registry as the Microsoft vcpkg Git registry and pins its baseline to:
+
+`2d6a6cf3ac9a7cc93942c3d289a2f9c661a6f4a7`
+
+The baseline file at that exact commit resolves the seven direct manifest dependencies to the following baseline versions:
+
+| Port | Baseline version | Port version |
+|---|---:|---:|
+| `cmark` | `0.31.1` | 0 |
+| `cppwinrt` | `2.0.250303.1` | 0 |
+| `ecm` | `6.7.0` | 1 |
+| `libarchive` | `3.8.2` | 0 |
+| `libqrencode` | `4.1.1` | 3 |
+| `tomlplusplus` | `3.4.0` | 1 |
+| `zlib` | `1.3.1` | 0 |
+
+This confirms a registry baseline for the direct dependencies. It does **not** by itself establish the fully resolved transitive graph for every feature and target triplet, nor the final license expressions of the built packages.
+
+The build workflow's dependency setup derives triplets from the runner platform and architecture. The repository includes custom triplet files for Linux, Windows, MinGW and macOS, including a universal macOS triplet. The repository also has an overlay port at `cmake/vcpkg-ports/vcpkg-tool-meson`; overlay ports must be included in the SBOM/license inventory rather than assuming every port comes from the default registry.
+
+The build workflow defines a `workflow_dispatch` trigger as well as pull-request and reusable-workflow triggers. No workflow run was present when this audit session checked Actions, so this trigger's practical availability and the required repository permissions/secrets have not been tested. Do not trigger a release/package workflow as a substitute for a controlled CI build.
+
+Pinned baseline evidence:
+- https://github.com/microsoft/vcpkg/blob/2d6a6cf3ac9a7cc93942c3d289a2f9c661a6f4a7/versions/baseline.json
+- https://github.com/mexicanohair2/QQprisma/blob/develop/vcpkg-configuration.json
+- https://github.com/mexicanohair2/QQprisma/blob/develop/.github/actions/setup-dependencies/action.yml
+
+## 10. Checkpoint integrity
 
 This document is an audit artifact only. It does not change application code, dependency pins, submodule URLs, `develop`, production, or any open feature PR. No claim of build success, complete SBOM coverage, or independent QA is made.
