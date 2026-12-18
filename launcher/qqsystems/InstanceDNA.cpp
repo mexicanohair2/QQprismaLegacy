@@ -7,8 +7,11 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QMap>
+#include <QMutexLocker>
 #include <QJsonDocument>
 #include <QSet>
+#include <QStringList>
 
 #include <algorithm>
 #include <utility>
@@ -206,7 +209,7 @@ QJsonObject InstanceDNAManifest::toJson() const
     return object;
 }
 
-InstanceDNARequest makeInstanceDNARequest(const MinecraftInstance& instance, const InstanceDNAScanOptions& options)
+InstanceDNARequest makeInstanceDNARequest(MinecraftInstance& instance, const InstanceDNAScanOptions& options)
 {
     InstanceDNARequest request;
     request.instanceRoot = instance.instanceRoot();
