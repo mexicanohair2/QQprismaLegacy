@@ -60,7 +60,7 @@ void LauncherLoginStep::onRequestDone(QByteArray* response)
                           tr("Failed to get the Minecraft access token. Please try again."));
         } else {
             m_data->networkError = m_request->error();
-            emit finished(AccountTaskState::STATE_OFFLINE, tr("Failed to get Minecraft access token: %1").arg(m_request->errorString()));
+            emit finished(AccountTaskState::STATE_OFFLINE, tr("Failed to get the Minecraft access token. Please try again."));
         }
         return;
     }
