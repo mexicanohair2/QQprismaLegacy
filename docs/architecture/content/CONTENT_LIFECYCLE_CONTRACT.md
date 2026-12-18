@@ -187,8 +187,8 @@ The reference code is not treated as a security authority or a compatibility spe
 - Project: QQPrisma (`mexicanohair2/QQprisma`).
 - Workstream: Content & Lifecycle.
 - Branch: `feature/content-lifecycle-foundation`.
-- Base at last comparison: `develop` = `ca9f06ffbd768a261913b4b8791a84550c901584`.
-- Previous branch head: `f9ba18e318f8799253de68c6d6fe0fd9231395f9`.
-- Active deliverable: architecture contract and source map only.
-- Build/tests: not run; documentation-only change.
-- Next action: Master review of shared-contract alignment, then implement a small isolated DependencyResolver core without changing shared headers/CMake until ownership is granted.
+- Base: `develop` = `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Previous documentation checkpoint: `f9ba18e318f8799253de68c6d6fe0fd9231395f9`.
+- Current work: lifecycle contract aligned to the proposed shared contract; provider/dependency/import/export source audit added.
+- Code/build/tests: no application code changed; no build or tests run.
+- Next action: Master review and API ownership agreement, then implement the isolated Content-owned DependencyPlanner with fixture tests. No shared headers or CMake files without approval.
