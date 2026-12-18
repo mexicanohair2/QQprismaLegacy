@@ -233,7 +233,8 @@ void AutoInstallJava::downloadJava(Meta::Version::Ptr version, QString javaName)
                     break;
                 case Java::DownloadType::Unknown:
                     emit logLine(tr("The Java runtime metadata contains an unsupported download type."), MessageLevel::Warning);
-                    if (m_shouldCheckForUpdate && QFileInfo::exists(finalPath)) {
+                    const auto existingJavaPath = FS::PathCombine(finalPath, "bin", JavaUtils::javaExecutable);
+                    if (m_shouldCheckForUpdate && QFileInfo::exists(existingJavaPath)) {
                         // Keep the previously installed runtime when an update cannot be interpreted.
                         setJavaPathFromPartial();
                     } else {
