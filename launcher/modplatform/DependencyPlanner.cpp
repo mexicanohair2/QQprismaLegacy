@@ -98,7 +98,7 @@ Result<QString> DependencyPlanner::makeNodeId(
     if (providerName.isEmpty()) {
         return std::unexpected(QStringLiteral("Unsupported dependency provider."));
     }
-    if (projectId.isEmpty() && fileId.isEmpty() && versionId.isEmpty()) {
+    if (fileId.isEmpty() && versionId.isEmpty()) {
         return std::unexpected(QStringLiteral("Dependency version has no usable provider identity."));
     }
 
