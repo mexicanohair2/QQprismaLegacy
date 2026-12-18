@@ -235,15 +235,20 @@ Result<> ArchiveReader::parse(const std::function<Result<bool>(File*)>& doStuff)
         return std::unexpected{ QString("Failed to open archive file %1: %2").arg(m_archivePath, f->error()) };
     }
 
-    while (f->readNextHeader() == ARCHIVE_OK) {
+    int headerStatus = ARCHIVE_OK;
+    while ((headerStatus = f->readNextHeader()) == ARCHIVE_OK) {
         TRY_INTO(const bool shouldStop, doStuff(f.get()))
         if (shouldStop) {
-            break;
+            archive_read_close(a);
+            return {};
         }
     }
 
     archive_read_close(a);
-    return {};
+    if (headerStatus == ARCHIVE_EOF) {
+        return {};
+    }
+    return std::unexpected{ QString("Failed to read archive header: %1").arg(f->error()) };
 }
 
 Result<> ArchiveReader::parse(const std::function<Result<>(File*)>& doStuff)
