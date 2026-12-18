@@ -491,3 +491,13 @@ Content can begin the five-file DependencyPlanner implementation now. Runtime st
 - No PR was merged, closed, or marked ready.
 - No source code, CMake, credentials, or runtime settings were changed.
 - This section is a factual checkpoint update on the Master architecture branch only.
+
+
+## 18. Additional Runtime branch discovered during final restore check
+
+- A new branch appeared in the live branch list after the initial inventory: `runtime/java-runtime-fallback-20261218`.
+- Compare to `develop`: 1 commit ahead / 0 behind; exactly one modified source file: `launcher/minecraft/launch/AutoInstallJava.cpp`.
+- Static source comparison shows the Java runtime download failure handler now removes the failed partial installation, emits a generic warning and advances to the next compatible Java major instead of immediately failing the launch step with the raw download reason. The previous separate failed-signal connection to `tryNextMajorJava` was consolidated into this handler.
+- This is a Runtime-owned source change. Master did not edit it, create a PR, or claim runtime correctness. No build, CTest, download failure simulation or Windows test was run.
+- The branch was not represented by any of the nine open PRs fetched in this restore. Runtime should identify its owner, add the appropriate PR/checkpoint and include focused tests for fallback ordering, cleanup of failed partial downloads, cancellation and the all-candidates-failed case.
+- Until a PR and test evidence exist, treat the branch as in progress / needs_review; do not merge or cherry-pick it.
