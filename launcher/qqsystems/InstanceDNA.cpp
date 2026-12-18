@@ -56,7 +56,7 @@ QString categoryName(InstanceDNAArtifactCategory category)
 QString normalizeRelativePath(QString path)
 {
     path = QDir::cleanPath(path);
-    path.replace('\\\\', '/');
+    path.replace('\\', '/');
     return path;
 }
 
@@ -91,8 +91,8 @@ bool isWithin(const QString& canonicalParent, const QString& canonicalChild)
 {
     QString prefix = QDir::cleanPath(canonicalParent);
     QString child = QDir::cleanPath(canonicalChild);
-    prefix.replace('\\\\', '/');
-    child.replace('\\\\', '/');
+    prefix.replace('\\', '/');
+    child.replace('\\', '/');
     if (!prefix.endsWith(QLatin1Char('/')))
         prefix += QLatin1Char('/');
 #ifdef Q_OS_WIN
