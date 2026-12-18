@@ -101,6 +101,10 @@ struct InstanceDNAComponentChange {
     QString uid;
     QString previousVersion;
     QString currentVersion;
+    bool previousEnabled = true;
+    bool currentEnabled = true;
+    bool previousDependencyOnly = false;
+    bool currentDependencyOnly = false;
 };
 
 struct InstanceDNAArtifactChange {
