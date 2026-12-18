@@ -664,3 +664,37 @@ Content can begin the five-file DependencyPlanner implementation now. Runtime st
 - Master contract branch now includes sections 21–23 and the explicit all-supplied-node compatibility rule in section 8.4.5.
 - `develop` remains `ca9f06ffbd768a261913b4b8791a84550c901584`. No main/develop merge or production action occurred.
 - All inspected CI status arrays/workflow-run queries remain empty; no passing CI is claimed.
+
+
+## 24. Concurrent workstream restore — 2026-12-18 (latest live heads)
+
+### Content / DependencyPlanner
+
+- PR #5 advanced after the previous checkpoint to `be8c79ebdca4b9c0313b5d27199f156b14d9d7cf`, 32 commits ahead / 0 behind. The five approved implementation paths remain the only source/test paths; the other two changed paths are Content documentation.
+- Test source now contains 26 slots and added explicit preservation coverage for EMBEDDED, INCLUDE and UNKNOWN declarations. It still has no incompatible-OPTIONAL or unknown-OPTIONAL preflight regression tests.
+- The all-node compatibility loop remains present and is consistent with the clarified shared contract rule. The earlier Master false-positive QA comment was corrected; the current request is test coverage, not a semantic code change.
+- PR #5 body still contains an outdated "Master QA raised a compatibility-scope concern" blocker paragraph. A comment asks Content to update this stale status after the contract clarification.
+- No build, CTest, CI or provider integration evidence exists for this head. PR remains Draft / needs_review.
+
+### Runtime workstreams
+
+- PR #8 advanced to `759f8bf9e4086856fb456f773f3f089a1bfe2124`, 20 commits ahead / 0 behind. Its latest implementation commit explicitly calls `setPkceMethod(QOAuth2AuthorizationCodeFlow::PkceMethod::S256)` before `grant()`. The repository CMake requires Qt 6.8, which supports the API. This is static source verification only; no OAuth exchange, build, CTest or Windows runtime test was run.
+- PR #10 advanced to `7a07df5678710558ef540fdc474ab86b57ac99c7`, 5 commits ahead / 0 behind. Latest change is checkpoint documentation only; the previously reviewed AutoInstallJava implementation is unchanged. No focused regression test, build or Windows runtime evidence exists.
+- PR #11 advanced to `0a8ca916b475075bf9d6949a7b36a850c91e9821`, 2 commits ahead / 0 behind. Runtime added a finite snapshot of representative official Forge/NeoForge/Fabric/Quilt metadata profiles. No Java compatibility fields were found in the inspected loader profiles; the audit correctly concludes this is not evidence for changing append semantics. Third-party/custom metadata remains unverified. No build/CTest/live launch test was run.
+- PR #9 remains at `1cfb20e62fc3335002d13f1dc1a76871b4a7be9a`, 2 commits ahead / 0 behind. PR #8/#9 status checks and workflow-run lookups return no results.
+- Runtime has still not acknowledged the shared contract v0.2 or posted the exact account/authentication file ownership list. QQP-SEC-001 remains blocked.
+
+### Current task priorities
+
+- P0: DPAPI SecretStore integration remains blocked on Runtime ownership acknowledgement.
+- P0: CurseForge credential replacement remains blocked on owner credential/distribution decision.
+- P0: Windows MSVC/MinGW CI remains blocked; no workflow runs/status checks or Windows runner.
+- P0: DependencyPlanner implementation is present; current work is to add tests for the clarified all-supplied-node compatibility preflight and complete independent review.
+- P1: ArchiveReader correction remains needs_review pending real Qt/CTest on Windows and Linux.
+- P1: Instance DNA findings remain open on PR #2; branch head is unchanged and no source fix was observed.
+
+### Safety
+
+- No changes to `develop`, `main`, Bedrock PR #1, credentials, production data or another repository.
+- No PR merged, closed or marked ready.
+- PR #4 remains the only Master-owned architecture/checkpoint branch; PR #12 remains the isolated Master-owned ArchiveReader fix branch.
