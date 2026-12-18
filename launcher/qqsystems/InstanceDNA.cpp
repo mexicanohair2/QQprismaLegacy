@@ -144,12 +144,26 @@ QJsonObject javaToJson(const InstanceDNAJava& java)
 
 QJsonObject canonicalPayload(const InstanceDNAManifest& manifest)
 {
+    auto sortedComponents = manifest.components;
+    std::sort(sortedComponents.begin(), sortedComponents.end(), [](const auto& left, const auto& right) {
+        return left.uid < right.uid;
+    });
+
     QJsonArray components;
-    for (const auto& component : manifest.components)
+    for (const auto& component : sortedComponents)
         components.append(componentToJson(component));
 
+    auto sortedArtifacts = manifest.artifacts;
+    std::sort(sortedArtifacts.begin(), sortedArtifacts.end(), [](const auto& left, const auto& right) {
+        const auto leftCategory = categoryName(left.category);
+        const auto rightCategory = categoryName(right.category);
+        if (leftCategory != rightCategory)
+            return leftCategory < rightCategory;
+        return left.relativePath < right.relativePath;
+    });
+
     QJsonArray artifacts;
-    for (const auto& artifact : manifest.artifacts) {
+    for (const auto& artifact : sortedArtifacts) {
         artifacts.append(QJsonObject{
             { QStringLiteral("category"), categoryName(artifact.category) },
             { QStringLiteral("path"), artifact.relativePath },
@@ -184,7 +198,9 @@ Result<QString> hashFile(
     const QDateTime& expectedModified,
     const InstanceDNAScanOptions& options)
 {
-    QFile file(filePath);
+    // Open the already-resolved target, not the original directory entry path.
+    // This narrows the window in which a replaced symlink could redirect the read.
+    QFile file(canonicalPath);
     if (!file.open(QIODevice::ReadOnly)) {
         return std::unexpected(QStringLiteral("Cannot open selected artifact '%1': %2").arg(filePath, file.errorString()));
     }
@@ -556,7 +572,7 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
 
                 const QString canonicalEntry = entry.canonicalFilePath();
                 const QString relativePath = normalizeRelativePath(
-                    QDir(canonicalInstanceRoot).relativeFilePath(entry.absoluteFilePath()));
+                    QDir(canonicalInstanceRoot).relativeFilePath(canonicalEntry));
 
                 if (*linkState) {
                     manifest.warnings.append({
