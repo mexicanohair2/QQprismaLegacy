@@ -1,0 +1,387 @@
+# QQPrisma Functional Contract
+
+**Version:** 0.1 (proposed architecture baseline; not yet implemented as a code API)  
+**Date:** 2026-12-18  
+**Repository:** mexicanohair2/QQprisma  
+**Base:** develop at ca9f06ffbd768a261913b4b8791a84550c901584  
+**Target:** Windows first; Minecraft Java Edition only
+
+## 1. Purpose and authority
+
+This document defines cross-module boundaries for QQPrisma functional work. It is the integration authority for the Runtime Engineer and Content & Lifecycle Engineer.
+
+Before implementing an integration, each engineer must:
+1. Read this contract and the current functional matrix.
+2. Confirm the target API against current develop.
+3. Declare the files/modules they intend to change.
+4. Avoid changing another workstream's owned files.
+5. Propose contract changes before changing shared models or public APIs.
+
+The contract is compatible with Prism C++/Qt task and model infrastructure. It does not introduce Rust/Tauri/React services or duplicate Prism's instance, version, account, download or task managers.
+
+## 2. Product boundaries
+
+- Supported game: Minecraft Java Edition only.
+- First platform: Windows.
+- Core stack: C++ / Qt 6 / CMake. Current baseline sets C++23 although the product brief says C++20; architect must resolve this explicitly before changing the standard.
+- Prism Core remains the launcher foundation.
+- Bedrock is excluded. No Bedrock service, UI, detection, activation, packaging or tests are part of this contract.
+- AI or diagnostic helpers may interpret data but do not own correctness, security decisions or unrestricted filesystem access.
+
+## 3. Ownership and module boundaries
+
+### Runtime Engineer — exclusive functional ownership
+
+- Minecraft version metadata and installation.
+- Fabric, Forge, NeoForge and Quilt installation.
+- Java discovery, validation, download and selection.
+- JVM arguments and runtime launch configuration.
+- Instance runtime lifecycle, launch, stop and process tracking.
+- Microsoft/offline account flow and account-to-instance selection.
+- File integrity and repair of game/runtime files.
+
+Runtime Engineer may consume content manifests and lifecycle APIs but must not implement Modrinth/CurseForge catalogue logic, mod dependency resolution, backup catalogues or migration workflows.
+
+### Content & Lifecycle Engineer — exclusive functional ownership
+
+- Modrinth and CurseForge/Flame provider integration.
+- Mod search, metadata, file selection and download planning.
+- Mod dependencies, conflicts, batch updates and rollback.
+- Mod sets and modpack import/export.
+- External launcher migration.
+- Instance/world backups and restore.
+- World/configuration lifecycle.
+- Log/crash diagnostics and per-run history, with Runtime Engineer providing lifecycle events.
+
+Content Engineer may consume instance/version/account/runtime interfaces but must not implement a second Java manager, account manager, launch controller or version installer.
+
+### Master Architect — exclusive ownership
+
+- Shared API and model definitions.
+- Cross-module contracts, error taxonomy and operation state model.
+- Filesystem safety primitives and transaction conventions.
+- Security policy and secret-storage abstraction.
+- Shared CMake/test integration coordination.
+- Integration, system testing, documentation and architecture decisions.
+- Conflict resolution where two workstreams require the same file.
+
+No engineer may independently redefine shared enums, public structs, event semantics, path policy or persistence formats.
+
+## 4. Existing Prism foundations to reuse
+
+| Concern | Existing foundation | Contract rule |
+|---|---|---|
+| Async operations | Task, SequentialTask, ConcurrentTask, Qt signals | Extend/reuse; do not create a parallel task manager. |
+| Instance state | BaseInstance, MinecraftInstance, InstanceList | One canonical instance identity and path resolver. |
+| Version/component state | BaseVersionList, PackProfile, Component, ComponentUpdateTask | Reuse Prism metadata and loader components. |
+| Java | JavaInstallList, JavaChecker, JavaInstall | One Java runtime catalogue and validator. |
+| Authentication | MinecraftAccount, AccountList, AccountData, AuthFlow | One account domain model; replace persistence boundary for protected secrets. |
+| Launch | LaunchController, LaunchTask, launch steps, LoggedProcess | One process/session lifecycle and event source. |
+| Content providers | ModPlatform, ModIndex, Modrinth/Flame APIs | One provider abstraction and shared dependency model. |
+| Archive I/O | MMCZip, ArchiveReader/Writer, import/export tasks | Centralize validation and safe extraction rules. |
+| Worlds | World, WorldList, WorldTasks | Extend existing world model; do not create a parallel world registry. |
+| Tests | Qt LauncherTests and CTest | Every new service must be registered and run in CI. |
+
+## 5. Shared operation contract
+
+Long-running operations must use Prism's Task lifecycle unless the architect approves a concrete limitation.
+
+### State mapping
+
+Use existing Task::State values:
+- Inactive — created, not yet scheduled.
+- Running — operation is executing.
+- Succeeded — all requested work completed and outputs are committed.
+- Failed — operation failed; a safe, actionable reason is available.
+- AbortedByUser — cancellation was accepted and cleanup reached a safe terminal point.
+
+Do not invent a competing status enum for the same lifecycle. Domain-specific result states may describe outcomes such as NoChanges, PartiallyRecovered or NeedsUserAction, but must not contradict Task state.
+
+### Signals and progress
+
+Reuse existing signals:
+- started()
+- progress(current, total)
+- status(text)
+- details(text)
+- stepProgress(TaskStepProgress)
+- warningLogged(text)
+- succeeded()
+- failed(reason)
+- aborted()
+- finished()
+- abortStatusChanged(canAbort)
+
+Rules:
+- finished() means terminal, not successful.
+- Only succeeded() means the requested operation completed successfully.
+- failed(reason) must not contain tokens, authorization headers, signed URLs or other secrets.
+- Use total = -1 for indeterminate progress where appropriate; do not invent percentages.
+- Report progress at meaningful phase boundaries and for large file/network loops.
+- Step identifiers should remain stable within one operation.
+- UI code must not call a blocking operation on the GUI thread.
+
+### Cancellation
+
+- Cancellation is cooperative.
+- abort() returns whether cancellation was accepted, not whether all cleanup is already complete.
+- Once a transaction enters a non-interruptible commit/rename section, expose canAbort = false and finish the atomic commit or safe rollback.
+- Cancellation must stop child tasks/network jobs where supported.
+- Temporary files/staging directories must be cleaned or recorded for recovery.
+- A cancelled operation must never report success.
+
+### Error shape
+
+At service boundaries, errors must be machine-distinguishable and user-presentable. Use existing Result<T> / std::expected pattern where practical; do not expose raw provider or filesystem exceptions directly to UI.
+
+Recommended stable error categories:
+
+| Category | Meaning |
+|---|---|
+| InvalidInput | Invalid identifier, option, manifest or user-supplied path. |
+| NotFound | Requested instance, file, version or provider object does not exist. |
+| PermissionDenied | OS or provider denied access. |
+| NetworkFailure | Timeout, connection, TLS or transport failure. |
+| ProviderFailure | Provider returned a semantic/API error. |
+| IntegrityFailure | Hash, signature, size or content validation failed. |
+| Incompatible | Game version, loader, Java or dependency constraints conflict. |
+| StorageFailure | Disk full, write failure, unavailable secret store or filesystem failure. |
+| Cancelled | Operation was cancelled and cleanup completed. |
+| Conflict | Concurrent edit, duplicate target or stale revision. |
+| SecurityViolation | Path traversal, unsafe archive entry, untrusted executable or policy violation. |
+| InternalError | Unexpected defect; include correlation ID, never secrets. |
+
+An implementation may retain a detailed internal diagnostic string, but UI receives a stable category, safe message and optional remediation hint.
+
+## 6. Shared data/API conventions
+
+- Use Qt value types and existing Prism domain types where they already represent the same concept.
+- Use UUIDs for persistent instance/session/operation identities; do not use display names as primary keys.
+- Use canonical filesystem paths for authorization and containment checks.
+- Persist schema version on every new durable manifest/catalogue.
+- Persist UTC timestamps in an unambiguous ISO-8601 representation.
+- Use SHA-256 for content identity/integrity records where a digest is needed. A digest is not a malware verdict.
+- Sort serialized collections deterministically before fingerprinting.
+- Provider-specific IDs must be namespaced by provider; IDs from Modrinth and CurseForge are not interchangeable.
+- Keep secrets out of generic JSON models, debug logs, crash reports, manifests, backups and exports.
+- Public API changes require an update to this contract and focused compatibility tests.
+
+## 7. Filesystem ownership and transaction policy
+
+### Path safety
+
+Every service accepting a path must:
+1. Resolve the intended root from a trusted Prism instance object, not from an arbitrary caller-provided string alone.
+2. Canonicalize existing roots and validate containment using path-component-aware comparison.
+3. Reject absolute child paths, .., alternate separators/drive prefixes and device paths where applicable.
+4. Detect symlinks and Windows reparse points; define whether each is rejected or safely handled.
+5. Apply case-insensitive path comparison on Windows.
+6. Enforce file count, directory count, nesting depth, per-file size and total-byte limits for archives/scans.
+7. Avoid following links outside the authorized root.
+8. Re-check the target immediately before commit to reduce TOCTOU exposure.
+
+### Write transaction
+
+For content replacement, backup restore, import and repair:
+1. Build an immutable operation plan.
+2. Download/read into a private staging directory.
+3. Validate metadata, path, size, hash/signature and compatibility.
+4. Show a preview/confirmation for destructive or broad changes.
+5. Commit through atomic rename/replace where filesystem semantics permit.
+6. Retain the previous state until the new state is verified.
+7. Roll back on failure; if rollback itself fails, preserve recovery material and report a recovery-required state.
+8. Never delete user data automatically as a cleanup shortcut.
+
+### Ownership boundaries
+
+- Runtime Engineer owns game/runtime install roots and launch process artifacts.
+- Content Engineer owns mod/content staging, imported packs, backup archives, worlds and config snapshots.
+- Architect owns shared path validators, archive policy and transaction primitives.
+- A service may read another domain's data through its public API but must not mutate files owned by another service without an explicit transaction contract.
+
+## 8. Security contract
+
+### Secrets and authentication
+
+- Microsoft tokens and refresh tokens must be stored only through an OS-protected secret-store abstraction (Windows Credential Manager/DPAPI-backed implementation for Windows).
+- If protected storage is unavailable or fails, persistent sign-in fails safely. No plaintext fallback.
+- OAuth must use PKCE where supported, strict redirect/state validation, HTTPS and least-privilege scopes.
+- Never put access/refresh tokens in settings JSON, instance manifests, backups, logs, diagnostics or command-line arguments.
+- Clear in-memory secrets when no longer needed where practical.
+- Secret-store access failures must be surfaced as safe, actionable errors.
+
+### Downloads and providers
+
+- Require HTTPS for provider and metadata endpoints.
+- Validate host/redirect policy; do not blindly follow arbitrary URLs from manifests.
+- Verify trusted checksums/signatures where supplied and validate file size/type.
+- Do not silently install unverified executable content.
+- Respect provider terms, rate limits and attribution requirements.
+- Do not ship Prism-owned API credentials in QQPrisma derivative builds.
+
+### Diagnostics and telemetry
+
+- Logs and crash reports remain local by default.
+- Upload/share requires explicit, informed user consent and a preview/redaction pass.
+- Redact tokens, authorization headers, account identifiers where not needed, signed URLs and personal filesystem paths.
+- No automatic remote AI processing of logs without consent.
+
+### Scripts and archives
+
+- Never auto-execute scripts or arbitrary commands from modpacks/imported archives.
+- Archive extraction must reject traversal, symlink escapes, device entries, duplicate normalized paths, excessive nesting and resource exhaustion.
+- Unknown binaries require explicit trust/confirmation and integrity verification.
+
+### Destructive operations
+
+- Delete, overwrite, reset, chunk removal and restore operations require preview and confirmation.
+- Keep a recoverable prior state until success is verified.
+- No destructive automatic cleanup of worlds, configs, saves or user-selected files.
+
+## 9. Cross-module API boundaries
+
+The following are logical API boundaries; concrete class names and signatures must be checked against current code before implementation.
+
+### Runtime domain
+
+Owned by Runtime Engineer:
+- VersionCatalog: query available game versions and metadata.
+- LoaderInstaller: plan/install a selected loader build against a Minecraft version.
+- JavaRuntimeService: detect, validate, download and select Java.
+- LaunchSessionService: launch/stop and emit session lifecycle events.
+- AccountService: login, refresh, logout and resolve account state, backed by secure storage.
+- IntegrityRepairService: verify and repair game/runtime files.
+
+### Content/lifecycle domain
+
+Owned by Content Engineer:
+- ContentProviderService: provider search, metadata and file candidates.
+- DependencyPlanner: produce a dependency graph and deterministic install plan.
+- ConflictAnalyzer: read-only compatibility diagnostics and proposed resolutions.
+- ContentTransactionService: staged install/update/rollback.
+- ModpackService: import/export and manifest validation.
+- MigrationService: inspect and import external launcher data.
+- BackupService: create/list/verify/restore backups.
+- WorldService: list/import/copy/backup/restore worlds.
+- ConfigHistoryService: validate and snapshot config changes.
+- DiagnosticsService: parse local logs and return structured findings.
+
+### Architect-owned shared services
+
+- PathPolicy: canonical roots, containment and reparse-point policy.
+- ArchivePolicy: bounded and safe archive inspection/extraction.
+- SecretStore: protected secret read/write/delete.
+- OperationPlan: immutable preview of filesystem/provider mutations.
+- OperationJournal: durable progress/recovery record for multi-step writes.
+- EventContract: normalized session/content lifecycle events.
+
+These are architectural names, not permission to create duplicate managers. Before coding, map each boundary to existing Prism classes and implement only missing behavior.
+
+## 10. Event contract between engineers
+
+Runtime Engineer publishes events from existing launch/session lifecycle. Content Engineer may subscribe but must not infer process state from log-file timestamps.
+
+Minimum logical events:
+- LaunchStarted(instanceId, sessionId, startedAtUtc)
+- LaunchSucceeded(instanceId, sessionId, processId)
+- LaunchFailed(instanceId, sessionId, errorCategory)
+- GameProcessExited(instanceId, sessionId, exitCode, endedAtUtc)
+- LaunchCancelled(instanceId, sessionId)
+
+Content/diagnostics may use these to finalize run history, trigger a user-configured post-game backup, close a world snapshot window and associate logs/crash reports with a session.
+
+No event payload may contain tokens or private account data. Events must be idempotently consumable by persistent listeners.
+
+## 11. Shared-file coordination
+
+High-conflict integration points:
+- launcher/CMakeLists.txt
+- tests/CMakeLists.txt
+- launcher/minecraft/MinecraftInstance.*
+- launcher/tasks/Task.*
+- shared provider/model headers
+- shared filesystem/archive helpers
+- this contract and the functional matrix
+
+Rules:
+- One named owner per shared file per implementation window.
+- Before a PR touches a shared file, compare its base against current develop and all active feature branches.
+- Never independently append competing CMake registrations. Architect coordinates the combined patch.
+- Engineers work only in separate feature branches.
+- No direct commits to develop or main.
+- No PR merge without explicit user authorization.
+- Do not force-push or overwrite another engineer's branch.
+- If a conflict appears, stop overlapping edits and assign one owner.
+
+## 12. Test contract
+
+Every service must include applicable:
+- unit tests for models, parsing and deterministic serialization;
+- integration tests using temporary directories and controlled network/provider fixtures;
+- failure tests for permission, missing/corrupt files, provider errors and disk exhaustion;
+- cancellation tests at each cancellable phase;
+- path traversal, symlink and Windows reparse-point tests;
+- transaction interruption and rollback tests;
+- compatibility tests across supported MC/loader/Java combinations;
+- secret-leak tests for logs, serialized settings and diagnostics;
+- regression tests proving existing Prism launch/instance behavior remains intact.
+
+Tests must be registered in the existing Qt test executable/CTest path. Source presence or static review is not a passing test. Record exact commands, environment, commit SHA and actual result. A test not run is NOT TESTED.
+
+## 13. Engineer work assignments
+
+### Runtime Engineer — first assignment
+
+**Goal:** establish P0 runtime baseline and close authentication security blocker.
+
+**Scope:**
+- Audit versions/loaders/Java/launch/stop/account/integrity paths on current develop.
+- Identify exact public Prism APIs that can be reused.
+- Produce a Windows-first compatibility matrix for Minecraft version × loader × Java major.
+- Trace Microsoft token persistence end-to-end and design the protected secret-store adapter.
+
+**May edit:** a dedicated Runtime feature branch and newly owned Runtime service/test files only, after submitting the file ownership list.
+
+**Must not edit:** Content provider, dependency planner, import/export, backup/world/config/diagnostics modules; shared CMake files without architect approval; develop, main or Bedrock code.
+
+**Acceptance:** source map, proposed API delta, security design, unit/integration tests and Windows CI evidence. Do not claim secure login until protected storage and failure behavior are tested.
+
+### Content & Lifecycle Engineer — first assignment
+
+**Goal:** establish P0 provider/import/export baseline without duplicating Runtime.
+
+**Scope:**
+- Audit Modrinth and Flame/CurseForge provider paths, dependency resolver and current import/export formats.
+- Produce a provider capability matrix and a safe import/export threat model.
+- Identify existing MultiMC/Technic/Flame/Modrinth import behavior and missing migration formats.
+- Propose staged content install/update/rollback transaction API.
+
+**May edit:** a dedicated Content feature branch and newly owned Content service/test files only, after submitting the file ownership list.
+
+**Must not edit:** Java/runtime/account/launch managers; shared CMake files without architect approval; develop, main or Bedrock code.
+
+**Acceptance:** source map, provider/API compliance notes, safe archive policy proposal, dependency/error test matrix and executable CI evidence for any implementation PR.
+
+## 14. Change control
+
+A public API change requires:
+1. Written proposal with reason and alternatives.
+2. Impact list of consumers and shared files.
+3. Migration/compatibility plan.
+4. Test plan including failure and cancellation.
+5. Architect approval before implementation.
+6. Contract and matrix update in the same PR or a coordinated documentation PR.
+
+## 15. Current open blockers
+
+1. Microsoft token persistence in inherited account JSON path is not acceptable for release under the QQPrisma security requirement.
+2. PKCE/redirect hardening has not been fully verified.
+3. QQPrisma-owned Microsoft and CurseForge application registrations/credentials are not established in inspected baseline.
+4. C++20 brief vs C++23 CMake baseline requires explicit decision.
+5. Current QQ Systems PR #2 is unmerged; tests/build and Windows runtime validation remain unexecuted in audit evidence.
+6. No verified CI run was available from the inspected Actions query.
+7. Exact current source behavior of all 16Launcher advertised features remains partially unaudited; website claims must stay labeled as claims.
+
+---
+
+**Contract state:** proposed architecture baseline. It becomes implementation authority after the architect and both engineers acknowledge it; it does not assert that any new API has been implemented.
