@@ -123,3 +123,18 @@ The 24 acceptance scenarios from the engineering brief remain mandatory. A test 
 - CMake configures C++23 and source uses C++23 facilities, conflicting with the requested C++20 baseline.
 - The upstream-specific CurseForge key must not ship in QQPrisma.
 - This draft does not claim that any new feature has been implemented or tested.
+
+## 10. Reference implementation study (workflow patterns only)
+
+The 16Launcher public site describes user-facing workflows for mod catalog/dependency installation, bulk content updates and rollback, mod sets, post-session world backups, config history/TOML validation, launch-history-based diagnostics, pack migration and export previews. The Rust/Tauri source was inspected for behavior patterns only; no Rust, Tauri or React implementation is being ported.
+
+Observed reference patterns worth independently adapting to Qt/C++:
+
+- Dependency traversal uses a visited-version set and a version cache to avoid repeated resolution, traverses required dependencies transitively, and deduplicates download targets. QQPrisma must extend this with explicit optional-dependency policy, conflict constraints, provenance and a preflight plan before any writes.
+- Config editing uses allowlisted roots and extensions, bounded recursion/file counts/edit sizes, atomic writes, optimistic modification-time checks and a bounded history. QQPrisma should retain these safeguards but strengthen canonical-path/symlink checks and use content hashes for concurrency and history integrity.
+- Log collection bounds input size, prioritizes recent crash reports, filters stale reports against the latest session and distinguishes JVM crash logs from normal game logs. QQPrisma must add evidence-linked rules, confidence levels and false-positive tests; log collection itself is not diagnosis.
+- Profile/world backups use manifests, temporary archive paths, backup categories and retention caps. World backup code skips symlinks and uses a constrained path join. QQPrisma must add explicit preflight space checks, per-file hashes, archive verification, restore preview, transactional restore and retention guarantees before treating a backup as verified.
+- External migration detects known launcher layouts, copies into a newly created destination and attempts cleanup on failed copy. QQPrisma must preserve the source, produce a preview/report, avoid copying links outside the source root and never silently delete a partially imported destination without a recovery record.
+- Server-pack generation inspects mod metadata and excludes known client-only content by default. A static list alone is not authoritative; QQPrisma must combine provider/environment metadata with a reviewable exception list and report uncertain classification.
+
+The reference code is not treated as a security authority or a compatibility specification. Each adapted workflow requires an independent Qt implementation, threat review and tests. No source code was copied from the reference repository.
