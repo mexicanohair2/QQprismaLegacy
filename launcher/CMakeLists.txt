@@ -93,6 +93,10 @@ set(CORE_SOURCES
 
     # Assertion helper
     AssertHelpers.h
+
+    # QQ Systems
+    qqsystems/InstanceDNA.h
+    qqsystems/InstanceDNA.cpp
 )
 if (UNIX AND NOT CYGWIN AND NOT APPLE)
     set(CORE_SOURCES
