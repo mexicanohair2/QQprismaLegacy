@@ -7,7 +7,8 @@
 **Feature branch:** runtime/java-runtime-fallback-20261218
 **Implementation commit:** 88dcefcd0122cc2c6af98e73f29dc29095dccdea
 **Implementation branch head:** d4c2d65b6ae3e9723edd2c214ee3bbc9f495c8d3
-**Latest checkpoint branch head:** 7a07df5678710558ef540fdc474ab86b57ac99c7
+**Latest source change:** bd7f8517389f2adcdbd1dcfdd92bd1ed13816ec2
+**Status:** needs_review
 **Status:** needs_review
 
 ## Problem
@@ -61,6 +62,31 @@ Required cases once the integration boundary is approved:
 4. Exhaustion of compatible versions ends through the documented default-Java fallback.
 5. The parent task never emits failure before a retry that is still available.
 
+## Unsupported Java download metadata follow-up (2026-12-18)
+
+A second failure path was confirmed in the current develop implementation and corrected on this feature branch.
+
+- Java::parseDownloadType() maps any value other than manifest or archive (including a missing value) to DownloadType::Unknown.
+- The former Unknown switch arm unconditionally deleted finalPath and failed the launch step.
+- During automatic updates, this could remove an already-installed runtime when provider metadata changed to an unsupported or malformed download type.
+- Outside an update, one unsupported runtime candidate should not prevent trying later compatible Java majors.
+
+The updated branch behavior:
+1. Emits a fixed warning without logging provider-controlled metadata.
+2. During an update, if the existing runtime directory is present, preserves it and selects the existing compatible runtime through setJavaPathFromPartial().
+3. Otherwise, skips the unusable candidate and calls tryNextMajorJava().
+4. Does not delete the runtime directory in the Unknown case.
+
+This is a source-level correction. No test currently exercises this branch. The existing regression-test blocker remains: Qt test source registration is centralized in shared tests/CMakeLists.txt, and AutoInstallJava has no injectable metadata/download seam. No shared CMake file was changed.
+
+## Fresh repository restore (2026-12-18)
+
+- Repository default branch: develop.
+- develop SHA: ca9f06ffbd768a261913b4b8791a84550c901584.
+- PR #10 remains open and Draft; latest inspected head before the follow-up was 58721ead367c5b78af3f48d02177e01653adf4ee, mergeable reported true.
+- GitHub Actions workflow-runs collection returned zero runs at restore time.
+- The repository currently has 12 open Draft PRs; no PR was merged or closed during this session.
+- No build, CTest, Java metadata integration test, or Windows runtime test was run.
 ## Risks and limitations
 
 - The change is source-level verified only; runtime behavior still requires Windows MSVC build and focused tests.
