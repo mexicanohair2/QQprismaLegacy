@@ -693,3 +693,44 @@ Keep PR #1 Draft. Do not merge, change `develop`, trigger production deployment,
 - No workflow was dispatched. CI remains unexecuted.
 - The previous restoration subsection records the pre-checkpoint head `f21b6b5...`; this subsection supersedes it for current branch state.
 - Independent QA remains `needs_review`; no local or Windows runtime tests were run.
+
+
+## Orchestrator restoration — 2026-12-18 (current session)
+
+### Project and branch identity
+- Project: QQPrisma native Minecraft for Windows / Bedrock integration.
+- Repository: `mexicanohair2/QQPrisma` (GitHub API canonical display: `mexicanohair2/QQprisma`).
+- Working branch: `feature/qqprisma-native-bedrock`; base branch: `develop`.
+- Scope remains limited to official, already-installed Minecraft for Windows detection and activation. Preserve the existing Java path. No other repository is in scope.
+
+### Remote state verified before this checkpoint
+- Working branch HEAD: `cc962e742afdc78be90142e65352b12333fa05be`.
+- `develop` HEAD: `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- PR #1 is open, Draft, and unmerged; head/base refs match the two branches above.
+- PR metadata currently reports `mergeable: true`; this is GitHub metadata only, not build or test evidence.
+- Compare reports 22 commits ahead, 0 behind, with exactly six changed paths:
+  - `docs/QQPRISMA_NATIVE_BEDROCK.md`
+  - `launcher/CMakeLists.txt`
+  - `launcher/bedrock/BedrockLauncherService.h`
+  - `tests/BedrockLauncherService_test.cpp`
+  - `tests/CMakeLists.txt`
+  - `tools/bedrock/Inspect-MinecraftForWindows.ps1`
+- `develop` was not modified.
+
+### CI and test evidence
+- The repository-level Actions runs endpoint returned `total_count: 0`; commit-filtered workflow queries returned no `pull_request` or `push` runs for HEAD `cc962e7...`.
+- Commit check-runs returned `total_count: 0`; combined commit status returned an empty statuses array.
+- The branch's `.github/workflows/build.yml` was re-read. It declares `pull_request`, `workflow_dispatch`, `merge_group`, and `workflow_call`; its matrix includes Windows MSVC and MinGW and runs CMake build plus CTest.
+- The connected GitHub toolset has no workflow-dispatch action. A repository workflow-list endpoint was rejected by the connector; no workflow was started. Do not infer the reason Actions has no runs.
+- Re-read the service contract, Qt test source, test CMake registration, root CMake configuration, and checkpoint. The test is registered in the existing filename-derived `create_test_sourcelist` mechanism and linked with `Launcher_logic` and Qt Test. This is static inspection only.
+- No CMake configure, compilation, link, Qt test, PowerShell execution, Windows package discovery, or app activation was run. CI and executable tests remain unexecuted, not passed.
+- Independent QA remains `needs_review`.
+
+### Active blockers and next action
+1. **P1 — Windows identity evidence: blocked.** Obtain the Minecraft-filtered output from `tools/bedrock/Inspect-MinecraftForWindows.ps1` run on an actual Windows machine with the official game installed. Do not guess the AUMID or package family.
+2. **P1 — CI/build evidence: blocked.** Obtain a real Actions run from the repository Actions UI or a functioning runner; inspect Windows build and CTest results.
+3. **P2 — Windows adapter: queued behind identity evidence.** Implement validated package/AUMID discovery and documented activation only after the actual package identity is confirmed.
+4. **P2 — Edition UI: downstream.** Begin only after the adapter is testable; preserve Java selection and launch routing.
+
+- No task queue, scheduler, persistent worker, or always-on coordinator exists in this project. The checkpoint and PR remain the current persistent task record.
+- PR #1 remains Draft. Do not merge or modify `develop` without explicit approval.
