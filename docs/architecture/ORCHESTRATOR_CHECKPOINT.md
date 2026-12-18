@@ -885,3 +885,64 @@ Content can begin the five-file DependencyPlanner implementation now. Runtime st
 - No source implementation changed. Only this Master-owned checkpoint is refreshed.
 - No changes to develop, main, Bedrock PR #1, production or other repositories. No PR merged, closed or marked ready.
 - Next actionable Master step: wait for explicit Runtime ownership acknowledgement on PR #6; meanwhile maintain independent review of new branch heads and prepare one coordinated shared test-registration change when implementation branches are ready for integration.
+
+## 29. Live restore, Runtime acknowledgement and staged-update handoff — 2026-12-18
+
+### Repository identity and live PR inventory
+- Repository: `mexicanohair2/QQprisma`; default branch: `develop`.
+- All inspected PRs target `develop` at base SHA `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Open PR inventory now includes #1–#13. Every inspected PR is open, Draft and unmerged. PR #1 Bedrock remains outside Master scope and untouched.
+- PR #13 adds `docs/development/ASTRA_CHATGPT_SHARED_WORK_PROTOCOL.md` on `coordination/astra-chatgpt-github-protocol-20261218`, HEAD `d3573c8777389cda00dd65870bad2fe2c3085c8c`. The 100-line protocol was fetched back (blob `376a70fa613e188fd61c0b6d120bc79ebf9672a1`) and statically reviewed. It correctly treats GitHub-published artifacts as the shared source of truth, prohibits overlapping file ownership and unauthorized merges, and distinguishes static review from actual build/test evidence. Its statement that 12 PRs were visible is a creation-time baseline, not a current inventory claim.
+
+### Current branch heads and CI evidence
+- PR #2: `ce2057d768b9e8bd04cea4f1df14f2248efcd9e5`; the two P1 path-validation and bounded-read findings remain open.
+- PR #4 before this checkpoint update: `53de4af41f9dc2be4364c9b4e59ed63d088ddc32`, 32 ahead / 0 behind.
+- PR #5: `d0732f0a6e47f9106f14e216fd16526d4f44ef73`, 39 ahead / 0 behind, exactly seven changed paths. Current `DependencyPlanner.cpp` blob remains `afea2e7961331bde3e03cc7487e8b1b80429622f`; test blob remains `dace76a1871ef71736af8eb89b8669b891bd9ff8`. The test file contains 28 Qt test slots, including compatible, incompatible and unknown-metadata OPTIONAL candidate cases. Shared test registration remains Architect-owned and is not included in this branch.
+- PR #6: `900d400086fcfaecb4f74ed961f9a3868c1c59b3`.
+- PR #8: `c0bf3597c86ada01b8c6c672c6d0205ba8bbb625`.
+- PR #9: `1cfb20e62fc3335002d13f1dc1a76871b4a7be9a`.
+- PR #10: `00c4f4c6708f9b8b183f61523ba1bd5548212b38`, 22 ahead / 0 behind, exactly two changed paths. Current `AutoInstallJava.cpp` blob: `1a2c9411f5842d79f404931d2e7dfea1142cf5a2`; Runtime checkpoint blob: `06158cf06f97bb438034b13f1149fedcf84eab7c`.
+- PR #11: `0a8ca916b475075bf9d6949a7b36a850c91e9821`.
+- PR #12: `2e5360174fae459858ef7105ae0160ad2a009956`.
+- PR #13: `d3573c8777389cda00dd65870bad2fe2c3085c8c`.
+- GitHub Actions `pull_request` workflow-run lookup returned an empty list for all ten heads #2, #4, #5, #6, #8, #9, #10, #11, #12 and #13. Combined commit-status arrays for #4, #5, #10 and #13 were also empty. No CI pass, Qt build or CTest pass is claimed.
+
+### Runtime acknowledgement — QQP-SEC-001 and shared contract v0.2
+- Runtime Engineer explicitly acknowledged contract v0.2 in PR #4 comment `7850216353` (2026-12-18 18:51 UTC). This supersedes section 28's statement that Runtime acknowledgement was outstanding.
+- Runtime's initial ownership scope: `launcher/minecraft/launch/AutoInstallJava.*`, `launcher/java/**`, `launcher/minecraft/auth/**`, and specific launch/session files only when a concrete lifecycle requirement is identified. Exact paths must still be declared before each implementation.
+- Runtime did not claim Architect-owned shared headers, global models or CMake/test registration. Runtime requested the exact staged-replacement/OperationPlan/OperationJournal usage contract, a deterministic AutoInstallJava test seam and a single owner for test registration.
+- Queue correction: `QQP-SEC-001 DPAPI SecretStore` is no longer blocked on contract acknowledgement. It is `in_progress`, pending Architect publication of the concrete shared SecretStore API/file boundary and Runtime's exact per-change account integration paths. The acknowledgement itself does not implement or test protected storage.
+
+### PR #10 — current P1 data-preservation risk and architecture response
+- Current source was re-fetched from PR #10. It continues to pass a destination path into `ManifestDownloadTask` and `ArchiveDownloadTask`, and the failure-cleanup path still contains recursive deletion. PR #10's own checkpoint documents that the destination may be the existing runtime during automatic update.
+- The current `develop` tree contains no `OperationPlan`, `OperationJournal` or dedicated directory-replacement transaction implementation. These were previously architectural names, not reusable code.
+- Existing `FS::move()` is not approved as an atomic commit primitive: it attempts `std::filesystem::rename` and may fall back to copy followed by deletion.
+- Architect added section 9 to `QQPRISMA_FUNCTIONAL_CONTRACT.md` on the Master branch. It requires unique same-volume staging, validation before promotion, durable journal phases, preservation of the old runtime until validation/selection succeeds, strict rename-only commit, rollback/recovery, safe cancellation boundaries and no automatic deletion of the last usable runtime. It explicitly does not claim that the transaction API or implementation already exists.
+- Architect contract update commit: `d003fd9dd8e9dc5f0e49b1183308444e4d84c633`; new contract blob: `fa1f6f72f59689c9ea76e2c43a0fa1790fe593a0`.
+- PR #10 remains Draft / needs_review. No Runtime source changes, tests, build, CTest, Java download or Windows execution were performed by Master.
+
+### Updated queue
+| Task ID | Priority | Status | Next action |
+|---|---:|---|---|
+| QQP-SEC-001 DPAPI SecretStore | P0 | in_progress | Architect publishes exact shared SecretStore header/API and file ownership; Runtime declares exact account integration paths before implementation. |
+| QQP-CONT-002 CurseForge credential model | P0 | blocked | Owner decision: QQ-owned credential/distribution or fail-closed provider-disabled build. |
+| QQP-CI-001 Windows MSVC/MinGW CI | P0 | blocked | Obtain a real Windows runner/workflow and actual build/CTest evidence. |
+| QQP-CONT-001 DependencyPlanner | P0 | needs_review | Coordinate shared CMake/test registration after source integration; obtain Qt build/CTest and independent runtime evidence. |
+| QQP-SEC-002 OAuth redaction | P0 | needs_review | Focused PKCE/callback tests and Windows build/CTest. |
+| QQP-ARCHIVE-001 ArchiveReader | P1 | needs_review | Run six Qt tests on Windows and Linux; C API fixture checks are not a substitute. |
+| QQP-QA-001 Instance DNA | P1 | needs_review | Fix platform-independent path validation and in-loop byte budget; add active task-abort and concurrent-growth tests. |
+| QQP-SEC-003 Java checker redaction | P1 | needs_review | Windows build/CTest. |
+| QQP-RUNTIME-001 Java fallback | P1 | needs_review | Implement the Architect-owned staged replacement/journal boundary after API review; approve a deterministic test seam and register focused tests. |
+| QQP-ARCH-001 C++20 vs C++23 | P1 | blocked | Owner decision; source currently requires C++23 `std::expected`. |
+| QQP-DOC-001 Shared contract acknowledgement | P1 | completed | Content and Runtime have acknowledged contract v0.2; implementation gates remain tracked separately. |
+| QQP-PROD-001 Hybrid product reference | P2 | queued | Product/version/source and owner decisions remain unspecified. |
+
+### Scope and execution limits
+- Only Master-owned architecture/checkpoint documentation on PR #4 is changed in this update.
+- No changes to `develop`, `main`, Bedrock PR #1, production or any other repository.
+- No PR merged, closed or marked ready.
+- No local Qt build, CTest, Windows runtime or CI pass is claimed. The previously recorded local environment limitation (Qt6Core unavailable and no local checkout/Windows runner) remains unverified in this session.
+- No persistent worker, scheduler or background coordinator has been implemented. PR #13 is a collaboration protocol, not an autonomous execution service.
+
+### Next Architect action
+Publish the exact shared transaction and SecretStore API/file ownership after mapping the existing Prism filesystem/task abstractions. For Java fallback, do not approve in-place cleanup or `FS::move()` as a substitute for staged replacement. Keep PR #10 Draft until the existing-runtime preservation tests, deterministic fallback tests and platform build evidence exist.
