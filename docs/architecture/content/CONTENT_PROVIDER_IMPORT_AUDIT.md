@@ -669,17 +669,17 @@ This confirms the update sequence is not transactionally rollback-safe at the in
 
 When `commitStagedInstance()` returns false, `InstanceStaging::commitWithRetry()` retries with backoff. On exhausting retries it emits task failure, but the inspected failure branch does not delete the staging directory, move it to a named recovery location, or persist a recovery record. The child-failure and child-abort handlers do delete the staging path, but they are not called for a parent commit failure.
 
-The commit failure can therefore leave a directory under `.tmp/<key>` without an explicit recovery record in this wrapper. Whether another startup maintenance path later removes or recovers such directories was not established in this pass.
+The commit failure leaves the staging directory without an explicit recovery record in this wrapper. A separate startup cleanup was located in `Application::launch()`: it recursively deletes the `.tmp` directory under the primary configured `InstanceDir`. This is cleanup, not recovery; it does not inspect a journal, compare the destination, or restore a partially overlaid instance. Also, `getStagedInstancePath(targetDir)` can create staging beneath a selected configured target directory, while the inspected startup sweep addresses only the primary `InstanceDir`; cleanup coverage for additional configured instance roots is therefore incomplete in the inspected code.
 
-**Required remediation:** define a durable stale-staging policy: preserve the directory with a recovery marker and user-visible recovery option, or remove it only after proving the old destination is intact and no partial commit occurred. Add a deterministic test where commit fails after a partial destination write and verify both source staging and destination recovery behavior.
+**Required remediation:** define a durable stale-staging policy: preserve the directory with a recovery marker and user-visible recovery option, or remove it only after proving the old destination is intact and no partial commit occurred. Add a deterministic test where commit fails after a partial destination write and verify both source staging and destination recovery behavior. Extend startup cleanup tests to every configured instance root, without deleting recovery-required staging.
 
-### Finding G — successful update staging cleanup is not visible in the inspected wrapper
+### Finding G — staging cleanup is deferred to startup and only covers the primary instance root
 
-**Status:** follow-up verification required; not yet classified as a confirmed leak.
+**Status:** confirmed cleanup behavior; P2 lifecycle/recovery concern.
 
-The update commit path calls recursive copy rather than move, and the success branch of `InstanceStaging::commitWithRetry()` emits success without deleting `m_stagingPath`. The inspected wrapper therefore does not clean the source staging directory after a successful override. A separate global cleanup mechanism may exist; it was not located or ruled out in this pass.
+The update commit path calls recursive copy rather than move, and the success branch of `InstanceStaging::commitWithRetry()` emits success without deleting `m_stagingPath`. A later startup sweep in `Application::launch()` deletes `.tmp` under the primary configured `InstanceDir`. This explains cleanup for successful overrides under the primary root, but it is deferred until the next application startup. The sweep does not inspect whether a staging directory represents a completed update, a failed partial commit, or recoverable work. It also does not cover additional configured instance roots passed through `targetDir` in the inspected implementation.
 
-**Required verification:** search startup/maintenance cleanup for `.tmp` and add a success-path assertion that staging is either removed or intentionally retained with a documented lifecycle.
+**Required verification/remediation:** test cleanup across primary and additional configured instance roots. Before making startup cleanup more aggressive or broader, introduce Architect-owned recovery-state detection so recovery-required staging is not deleted as ordinary temporary data.
 
 ### Scope and ownership
 
