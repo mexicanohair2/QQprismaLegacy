@@ -77,6 +77,31 @@ private slots:
         QCOMPARE(result.error().code, SecretStoreErrorCode::NotFound);
     }
 
+    void rejectsTamperedCiphertext()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        WindowsDPAPISecretStore store(directory.path());
+
+        const auto reference = makeSecretReference();
+        QVERIFY(store.write(reference, QByteArrayLiteral("tamper-detection-fixture")));
+
+        QFile file(QDir(directory.path()).filePath(reference + QStringLiteral(".qqps")));
+        QVERIFY(file.open(QIODevice::ReadWrite));
+        const auto lastByteOffset = file.size() - 1;
+        QVERIFY(lastByteOffset >= 12);
+        QVERIFY(file.seek(lastByteOffset));
+        char lastByte = 0;
+        QCOMPARE(file.read(&lastByte, 1), qint64(1));
+        lastByte = static_cast<char>(lastByte ^ 0x01);
+        QVERIFY(file.seek(lastByteOffset));
+        QCOMPARE(file.write(&lastByte, 1), qint64(1));
+        file.close();
+
+        const auto result = store.read(reference);
+        QVERIFY(!result);
+    }
+
     void rejectsCorruptEnvelope()
     {
         QTemporaryDir directory;
