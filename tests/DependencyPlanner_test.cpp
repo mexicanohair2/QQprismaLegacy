@@ -239,6 +239,29 @@ private slots:
         QVERIFY(hasDiagnostic(*result, DependencyPlanDiagnosticCode::UnclassifiedDependencyType));
     }
 
+
+    void unclassifiedDependencyTypesArePreserved()
+    {
+        const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
+        const QList<ModPlatform::DependencyType> types = {
+            ModPlatform::DependencyType::EMBEDDED,
+            ModPlatform::DependencyType::INCLUDE,
+            ModPlatform::DependencyType::UNKNOWN
+        };
+
+        for (const auto type : types) {
+            auto input = inputFor(root);
+            input.edges.append(edge(root, nullptr, type));
+
+            const auto result = DependencyPlanner::build(input);
+            QVERIFY(result);
+            QVERIFY(!result->isExecutable());
+            QVERIFY(hasDiagnostic(*result, DependencyPlanDiagnosticCode::UnclassifiedDependencyType));
+            QCOMPARE(result->edges.size(), 1);
+            QVERIFY(result->edges.first().declaration.type == type);
+        }
+    }
+
     void installedDependencySatisfiesEdgeAndIsNotInstalledAgain()
     {
         const auto root = makeNode(ModPlatform::ResourceProvider::MODRINTH, QStringLiteral("root"), QStringLiteral("root-file"), QStringLiteral("root-v"));
