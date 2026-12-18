@@ -1,10 +1,10 @@
 # QQPrisma — Provider, Dependency and Import/Export Source Audit
 
-**Status:** source audit checkpoint v0.1; no implementation changes  
+**Status:** source audit checkpoint v0.2; documentation-only audit update  
 **Baseline:** develop at `ca9f06ffbd768a261913b4b8791a84550c901584`  
 **Workstream:** Content & Lifecycle  
 **Scope:** Modrinth, CurseForge/Flame, dependency retrieval, modpack import/export and archive safety  
-**Reference:** shared functional contract proposed on Draft PR #4; subject to Master approval
+**Reference:** shared functional contract v0.2 on Draft PR #4; Master contract review and Runtime acknowledgement are recorded, but PR #4 remains unmerged
 
 ## 1. Executive findings
 
@@ -544,3 +544,82 @@ These are additional instances of the same raw-response/response-document loggin
 **Remediation guidance:** remove raw response byte/object dumps from all listed branches. Preserve useful diagnostics through provider name, operation, parser/schema field, error category and a non-secret correlation identifier. Do not serialize arbitrary response values into error messages. Add focused log-capture tests once Architect confirms an approved test seam and registration path.
 
 **Ownership and verification:** all findings are on the pinned `develop` baseline. These files are existing provider/runtime integration code outside the five-file DependencyPlanner approval. No such source files were changed. No live provider responses, real credentials, tests, build, CTest or Windows runtime verification were performed. The exact provider remediation scope remains pending Architect/Master approval. QA remains `needs_review`.
+
+
+## 19. Fifth-pass import, update and export lifecycle audit
+
+**Baseline:** `develop` at `ca9f06ffbd768a261913b4b8791a84550c901584`.  
+**Scope:** static source inspection of existing Modrinth/Flame update flows, shared instance task completion and pack export. No update was executed and no filesystem failure was injected.
+
+### Finding A — Modrinth old-manifest parse failure is not handled by the caller
+
+**Status:** confirmed error-propagation/control-flow defect; P1 review item.
+
+In `launcher/modplatform/modrinth/ModrinthInstanceCreationTask.cpp`, the existing-instance update path calls:
+
+```cpp
+parseManifest(oldIndexPath, oldFiles, false, false);
+```
+
+and ignores the returned `bool`. The parser emits a task failure and returns `false` when the old index cannot be parsed. The caller nevertheless continues into duplicate matching, old-file deletion scheduling and the new instance creation/update path.
+
+This means an invalid or partially readable previous index is not treated as a hard precondition failure by the update caller. The old-file inventory can be incomplete, so stale-file reconciliation may be incomplete; more importantly, the caller can continue after the parser has already reported failure.
+
+**Required remediation:** check the return value and stop the update path before any further side effects when the old managed index cannot be parsed. Define an explicit user-confirmed recovery path if backward compatibility requires continuing without an old index. Add a regression test with a malformed old index that proves no deletion scheduling or update continuation occurs after parse failure.
+
+**Evidence:** `launcher/modplatform/modrinth/ModrinthInstanceCreationTask.cpp`, existing-index branch around lines 90–101; `parseManifest()` failure path around lines 405–410.
+
+### Finding B — update cleanup is not rollback-capable after partial deletion
+
+**Status:** confirmed non-atomic cleanup behavior; P1 data-preservation/reliability concern.
+
+Both provider update implementations use the same cleanup pattern after collecting old paths:
+
+- `launcher/modplatform/flame/FlameInstanceCreationTask.cpp`, `finishInstall()`, around lines 842–864.
+- `launcher/modplatform/modrinth/ModrinthInstanceCreationTask.cpp`, `finishInstall()`, around lines 549–572.
+
+Each loops over `m_filesToRemove`, removes existing paths one by one, records whether any removal failed, and emits task failure after the loop if at least one removal failed. Files successfully removed earlier in the loop are not restored by this method. No rollback or recovery journal is invoked in these two methods.
+
+**Impact:** if a later removal fails, the update reports failure after earlier old files have already been deleted. This is a partial-cleanup state, not an atomic commit. The source inspection does not establish how often filesystem removal fails or whether a higher layer can recover the deleted files.
+
+**Required remediation:** coordinate with Architect on the shared `OperationPlan` / `OperationJournal` / staged-replacement API. Preserve old files or record reversible backup material until the update reaches its commit point. Add deterministic failure injection where one removal succeeds and a later removal fails; assert either full rollback or a durable recovery state. Content must not create a competing transaction coordinator.
+
+### Finding C — Flame old-manifest parse failure is downgraded to a warning
+
+**Status:** confirmed permissive fallback; P1/P2 policy decision.
+
+In `FlameCreationTask::executeTask()`, failure to load the previous managed `manifest.json` is logged with `qWarning()`, after which the code continues using `oldPack.files` and performs update reconciliation. If the previous manifest cannot be parsed, the old-file inventory may be incomplete and stale-file cleanup can be skipped.
+
+**Required decision:** either fail closed before update reconciliation or present an explicit recovery/continue choice that explains that the old file inventory is unavailable. Add a malformed-old-manifest fixture to verify the selected behavior.
+
+**Evidence:** `launcher/modplatform/flame/FlameInstanceCreationTask.cpp`, old index handling around lines 166–178.
+
+### Finding D — game-file subtask failure is surfaced as a warning but the parent task succeeds
+
+**Status:** confirmed best-effort completion semantics; contract clarification needed, not automatically classified as a defect.
+
+In `launcher/InstanceTask.cpp`, `downloadFiles()` displays a warning when the sequential Minecraft game-file task is unsuccessful, but then calls `emitSucceeded()` regardless. This makes the outer instance task terminal state successful even when its optional game-file subtask failed.
+
+The code may intentionally treat this phase as best effort, but the result contract must distinguish “instance/content import succeeded with game-file warnings” from “all requested operations succeeded.” Consumers and QA must not interpret outer success as proof that every subtask completed successfully.
+
+**Required decision:** document the phase as explicitly optional/best-effort and expose a structured warning/partial-success result, or propagate failure if the operation contract requires complete success. Add a test for a failed game-file subtask and assert the intended terminal state and warning behavior.
+
+### Export path review
+
+The Modrinth and Flame exporters both preserve files that cannot be resolved to provider metadata as local override files in the exported archive rather than silently dropping them from the file list. The ZIP export task deletes its output archive after cancellation or an export error. These are positive existing behaviors; no export correctness defect was confirmed in this pass.
+
+Remaining export verification requirements:
+- fixture-test manifest-to-archive completeness for resolved and unresolved files;
+- verify exact relative paths, hashes and disabled-file semantics;
+- inject read, compression and close failures and verify partial output removal;
+- bound hashing memory for large files if the current read-all path remains in use;
+- confirm the final archive is readable and its manifest matches the actual archive entries.
+
+### Ownership and verification boundary
+
+- Findings A and C concern existing provider update files; no source edits were made because the currently approved Content implementation window is limited to five new DependencyPlanner files.
+- Finding B spans existing update cleanup and Architect-owned transaction infrastructure; implementation requires shared transaction API coordination.
+- Finding D is in the shared instance task base and requires owner/contract coordination.
+- Export review is source-level only.
+- No malformed manifest, failed filesystem operation, update, export, build, CTest or Windows runtime test was executed.
+- This section is a source audit and handoff, not proof of data loss in a live instance. Independent QA remains `needs_review`.
