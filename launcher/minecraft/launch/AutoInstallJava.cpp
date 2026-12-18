@@ -242,9 +242,11 @@ void AutoInstallJava::downloadJava(Meta::Version::Ptr version, QString javaName)
             seq->addTask(makeShared<Java::SymlinkTask>(finalPath));
             m_current_task = seq;
 #endif
-            connect(m_current_task.get(), &Task::failed, this, [this, deletePath](const QString& reason) {
+            connect(m_current_task.get(), &Task::failed, this, [this, deletePath](const QString&) {
                 deletePath();
-                emitFailed(reason);
+                emit logLine(tr("The Java runtime download or installation failed. Trying the next compatible Java version."),
+                             MessageLevel::Warning);
+                tryNextMajorJava();
             });
             connect(m_current_task.get(), &Task::aborted, this, deletePath);
             connect(m_current_task.get(), &Task::succeeded, this, [this, name = java->m_name, hash = java->checksumHash] {
@@ -253,7 +255,6 @@ void AutoInstallJava::downloadJava(Meta::Version::Ptr version, QString javaName)
                 APPLICATION->settings()->set("AutomaticJavaHashes", Json::fromMap(hashes));
                 setJavaPathFromPartial();
             });
-            connect(m_current_task.get(), &Task::failed, this, &AutoInstallJava::tryNextMajorJava);
             connect(m_current_task.get(), &Task::progress, this, &AutoInstallJava::setProgress);
             connect(m_current_task.get(), &Task::stepProgress, this, &AutoInstallJava::propagateStepProgress);
             connect(m_current_task.get(), &Task::status, this, &AutoInstallJava::setStatus);
