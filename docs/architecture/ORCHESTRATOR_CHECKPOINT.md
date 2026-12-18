@@ -639,3 +639,28 @@ Content can begin the five-file DependencyPlanner implementation now. Runtime st
 - PR #5 current source behavior is consistent with the clarified rule. Request Content to add regression tests proving: incompatible OPTIONAL candidate blocks with `IncompatibleArtifact`; unknown OPTIONAL candidate blocks with `UnknownCompatibility`; OPTIONAL candidate remains excluded from `installOrder`. Existing selected REQUIRED incompatibility/unknown tests remain valid.
 - Previous Master comment 7848626623 on PR #5 was corrected to withdraw the false-positive finding. No Content source files were changed by Master.
 - Latest PR #5 head at this review: `a2f13c1507f8935b9d27e71c905889455644b5dc`, 29 commits ahead / 0 behind. No build/CTest/CI evidence exists.
+
+
+## 23. Final verification pass — 2026-12-18
+
+### ArchiveReader fixture verification
+
+- Re-ran the generated clean TAR and truncated-next-header TAR byte layouts through the system libarchive 3.7.4 C API.
+- Clean missing-file search: first header `ARCHIVE_OK`, entry skip `ARCHIVE_OK`, terminal header `ARCHIVE_EOF`; the corrected `goToFile()` path therefore returns the normal `File not found` result.
+- Truncated-header missing-file search: first header `ARCHIVE_OK`, entry skip `ARCHIVE_OK`, terminal header `ARCHIVE_FATAL` with `Truncated tar archive`; the corrected `goToFile()` path now propagates an archive-header error.
+- This is C API fixture verification, not execution of the project Qt tests. No C++ build or CTest is claimed.
+
+### Instance DNA re-check — PR #2
+
+- Re-fetched `launcher/qqsystems/InstanceDNA.cpp` and `tests/InstanceDNA_test.cpp` from the live branch `feature/qqprisma-system-features`.
+- Branch remains at `ce2057d768b9e8bd04cea4f1df14f2248efcd9e5`, 70 commits ahead / 0 behind, with no new commits since the prior review.
+- Static findings remain: `isSafeRelativePath()` relies on host-dependent `QDir::isAbsolutePath()`; hashing reads chunks until EOF without enforcing the expected/remaining byte budget during the read loop. Existing size/mtime recheck occurs after hashing and does not cap bytes read while a file grows.
+- Test source still has synchronous cancellation coverage but no demonstrated task-level abort/final cancelled-state test or concurrent-growth/near-limit read test. No build/CTest/CI evidence was returned.
+- No PR #2 source files were changed by Master. Existing independent QA findings remain open.
+
+### Current branch/checkpoint facts
+
+- PR #12 latest head remains `2e5360174fae459858ef7105ae0160ad2a009956`, 6 commits ahead / 0 behind, exactly three changed paths. Its PR body now lists all six regression test slots and accurately separates libarchive C API fixture checks from unrun Qt/CTest.
+- Master contract branch now includes sections 21–23 and the explicit all-supplied-node compatibility rule in section 8.4.5.
+- `develop` remains `ca9f06ffbd768a261913b4b8791a84550c901584`. No main/develop merge or production action occurred.
+- All inspected CI status arrays/workflow-run queries remain empty; no passing CI is claimed.
