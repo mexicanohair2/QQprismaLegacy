@@ -60,3 +60,65 @@ Bedrock PR #1 modifies shared integration files `launcher/CMakeLists.txt` and `t
 ## Next concrete step
 
 Finish targeted API and filesystem review, then start P0 safety primitives and a read-only Instance DNA manifest in the isolated QQ Systems area. Integrate source/tests into CMake only after Bedrock CMake changes are coordinated.
+
+
+## Session update — 2026-12-18 (targeted source audit)
+
+### Git state at checkpoint preparation
+- Repository: `mexicanohair2/QQprisma`.
+- Working branch: `feature/qqprisma-system-features`.
+- `develop` HEAD remains `ca9f06ffbd768a261913b4b8791a84550c901584`.
+- Working branch HEAD immediately before this checkpoint update: `40b2fccb973d3851ed8caac79a43b7f496c06b9c`.
+- Bedrock branch HEAD observed during this audit: `94cf032fbac5dddd53768c8f27bc112bb2a7f391`.
+- Bedrock PR #1 remains open, Draft, and unmerged.
+- No changes were made to `develop`, the Bedrock branch, or Bedrock-owned files.
+
+### Additional source paths reviewed
+- `launcher/InstanceList.h/.cpp`
+- `launcher/BaseInstance.h`
+- `launcher/minecraft/MinecraftInstance.h/.cpp`
+- `launcher/minecraft/WorldList.h/.cpp`
+- `launcher/minecraft/WorldTasks.cpp`
+- `launcher/minecraft/World.h/.cpp`
+- `launcher/minecraft/mod/Resource.h`
+- `launcher/minecraft/mod/Mod.h/.cpp`
+- `launcher/modplatform/helpers/HashUtils.h/.cpp`
+- `launcher/LaunchController.h/.cpp`
+- `launcher/launch/LaunchTask.h/.cpp`
+- `launcher/tasks/Task.h/.cpp`
+- `launcher/PSaveFile.h`
+- `launcher/FileSystem.h`
+- `launcher/ui/pages/instance/WorldListPage.cpp`
+- root, launcher and tests CMake files.
+
+### Confirmed findings
+- InstanceList already provides instance lookup, grouping, trash/undo, staged paths and staged commit helpers.
+- BaseInstance and MinecraftInstance expose identity, settings, playtime, notes, Java settings and launch-related data.
+- WorldList/WorldTasks support world discovery and copy/import/delete, but no snapshot lineage or restore history.
+- WorldList warns when worlds are symlinked or hard-linked; rehearsal and snapshot code must not treat links as isolated copies.
+- Resource/Mod models expose provider, version and metadata fields, but not a durable per-file origin/update history.
+- HashUtils includes SHA-256 and asynchronous hashing, but no canonical aggregate manifest.
+- LaunchController/LaunchTask already own the Java launch flow and Java checks.
+- Task provides progress, status, failure/success and cancellation primitives.
+- PSaveFile wraps QSaveFile for atomic single-file persistence; it is not a multi-file transaction.
+- Filesystem helpers include copy/clone/link behavior; links are not an isolation boundary.
+
+### Files changed during this session
+- `docs/QQPRISMA_SYSTEM_FEATURES.md`: appended targeted source review and implementation implications.
+- `docs/PROJECT_CHECKPOINT.md`: this checkpoint update.
+- No production C++/UI/CMake source changed.
+
+### Verification
+- GitHub repository tree, source reads, branch refs, PR metadata and compare results: completed.
+- Local configure/build and tests: not run.
+- Windows runtime and filesystem stress tests: not run.
+- No feature is claimed implemented or tested.
+
+### Risks and blockers
+- Build integration remains a shared area because Bedrock PR #1 also modifies `launcher/CMakeLists.txt` and `tests/CMakeLists.txt`. Avoid editing these until coordination/rebase is performed.
+- Mod Rehearsal and World Lineage require explicit symlink/hard-link handling, safe staging and recovery before implementation.
+- Resource Memory requires a new durable reference-accounting design.
+- The initial audit is source-based; focused tests are still required before shipping.
+
+### Next concrete step
+Finalize P0 filesystem and persistence contracts, then implement a read-only deterministic Instance DNA manifest in the isolated `launcher/qqsystems/` namespace. Keep build-file integration separate until the Bedrock PR is reconciled. Add focused tests for canonical ordering, exclusions, streaming SHA-256, unreadable files, cancellation, and symlink/path escape handling.
