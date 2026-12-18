@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QDirIterator>
 #include <QJsonArray>
 #include <QMap>
 #include <QMutexLocker>
@@ -265,8 +266,10 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
 {
     if (request.instanceUuid.trimmed().isEmpty())
         return std::unexpected(QStringLiteral("Instance DNA requires a stable instance UUID"));
-    if (request.options.maxFileCount <= 0 || request.options.maxTotalBytes <= 0)
+    if (request.options.maxFileCount <= 0 || request.options.maxDirectoryCount <= 0 ||
+        request.options.maxEntryCount <= 0 || request.options.maxTotalBytes <= 0) {
         return std::unexpected(QStringLiteral("Instance DNA scan limits must be positive"));
+    }
     if (isCancelled(request.options))
         return std::unexpected(QStringLiteral("Instance DNA scan cancelled"));
 
@@ -293,6 +296,8 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
 
     QSet<QString> seenArtifacts;
     qint64 totalBytes = 0;
+    qint64 directoriesVisited = 0;
+    qint64 entriesVisited = 0;
 
     for (const auto& artifactRoot : request.artifactRoots) {
         if (isCancelled(request.options))
@@ -333,14 +338,20 @@ Result<InstanceDNAManifest> createInstanceDNAManifest(const InstanceDNARequest& 
             if (isCancelled(request.options))
                 return std::unexpected(QStringLiteral("Instance DNA scan cancelled"));
 
-            const QString currentDirectory = pendingDirectories.takeLast();
-            const QFileInfoList entries = QDir(currentDirectory).entryInfoList(
-                QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System,
-                QDir::Name);
+            if (++directoriesVisited > request.options.maxDirectoryCount)
+                return std::unexpected(QStringLiteral("Instance DNA directory-count limit exceeded"));
 
-            for (const QFileInfo& entry : entries) {
+            const QString currentDirectory = pendingDirectories.takeLast();
+            QDirIterator entries(
+                currentDirectory,
+                QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+            while (entries.hasNext()) {
                 if (isCancelled(request.options))
                     return std::unexpected(QStringLiteral("Instance DNA scan cancelled"));
+                if (++entriesVisited > request.options.maxEntryCount)
+                    return std::unexpected(QStringLiteral("Instance DNA entry-count limit exceeded"));
+
+                const QFileInfo entry(entries.next());
 
                 auto linkState = isLinkOrReparsePoint(entry);
                 if (!linkState)
