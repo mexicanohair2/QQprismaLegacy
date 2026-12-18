@@ -126,7 +126,7 @@ QString instanceDNAArtifactCategoryName(InstanceDNAArtifactCategory category);
  * Only dedicated mod/resource directories are included; config roots are not scanned.
  */
 InstanceDNARequest makeInstanceDNARequest(
-    const MinecraftInstance& instance,
+    MinecraftInstance& instance,
     const InstanceDNAScanOptions& options = {});
 
 /**
