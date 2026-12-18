@@ -100,10 +100,15 @@ private slots:
             { InstanceDNAArtifactCategory::Mods, QStringLiteral("mods/z.jar"), 1, QString(64, 'b') },
             { InstanceDNAArtifactCategory::Mods, QStringLiteral("mods/a.jar"), 1, QString(64, 'a') },
         };
+        first.warnings = {
+            { QStringLiteral("z-warning"), QStringLiteral("mods"), QStringLiteral("mods/z.jar") },
+            { QStringLiteral("a-warning"), QStringLiteral("mods"), QStringLiteral("mods/a.jar") },
+        };
 
         InstanceDNAManifest second = first;
         std::reverse(second.components.begin(), second.components.end());
         std::reverse(second.artifacts.begin(), second.artifacts.end());
+        std::reverse(second.warnings.begin(), second.warnings.end());
 
         QCOMPARE(first.toJson(), second.toJson());
         QCOMPARE(
