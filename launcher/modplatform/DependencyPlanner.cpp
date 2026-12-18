@@ -291,7 +291,7 @@ Result<DependencyPlan> DependencyPlanner::build(const DependencyPlanInput& input
 
     const bool overBudget = input.nodes.size() > input.limits.maxNodes ||
                             input.edges.size() > input.limits.maxEdges ||
-                            std::ranges::any_of(depth, [&](const auto& item) { return item > input.limits.maxDepth; });
+                            std::ranges::any_of(depth, [&](const auto& item) { return item.value() > input.limits.maxDepth; });
 
     if (!hasCycle && !overBudget) {
         // Kahn's algorithm on dependency -> dependent edges.
