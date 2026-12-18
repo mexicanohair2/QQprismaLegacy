@@ -66,6 +66,8 @@ struct InstanceDNAArtifact {
 
 struct InstanceDNAScanOptions {
     qint64 maxFileCount = 100000;
+    qint64 maxDirectoryCount = 100000;
+    qint64 maxEntryCount = 250000;
     qint64 maxTotalBytes = 8LL * 1024 * 1024 * 1024;
     std::function<bool()> isCancelled;
 };
