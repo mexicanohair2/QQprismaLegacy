@@ -69,6 +69,11 @@ set(CORE_SOURCES
     Result.h
     Handle.h
 
+    # Protected credential storage
+    security/SecretStore.h
+    security/WindowsDPAPISecretStore.h
+    security/WindowsDPAPISecretStore.cpp
+
     # RW lock protected map
     RWStorage.h
 
