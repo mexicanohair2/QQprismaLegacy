@@ -633,10 +633,11 @@ public:
 2. build() is pure: no network requests, filesystem access, downloads, writes, deletes, Qt task creation or UI calls.
 3. Structural input errors (empty/duplicate node identity, missing root/source reference, invalid non-positive budgets, duplicate edge identity or malformed provider identity) return std::unexpected(QString) through the existing Result<T> alias.
 4. A structurally valid but incomplete graph returns a DependencyPlan with diagnostics. isExecutable() is false if any blocking diagnostic exists. Never silently omit a required edge and still call the plan executable.
-5. Every node is checked against the target Minecraft version and loader set:
+5. Every node supplied in `input.nodes` is checked against the target Minecraft version and loader set:
    - explicit mismatch => blocking IncompatibleArtifact;
    - missing/empty compatibility metadata => blocking UnknownCompatibility until the caller obtains user confirmation or better metadata;
    - known compatible metadata => eligible.
+   - This preflight applies to all supplied nodes, including candidates referenced only by OPTIONAL edges and nodes outside the selected REQUIRED install closure. OPTIONAL means "preserve as a suggestion, do not auto-install"; it does not exempt a supplied candidate from compatibility validation. The caller must pass a deliberate candidate set and must not include unrelated search results.
 6. REQUIRED edges must resolve to an exact target node. A missing target, incompatible target or required cycle is blocking.
 7. OPTIONAL edges are preserved as suggestions and are never silently auto-installed by the planner.
 8. INCOMPATIBLE edges are preserved as constraints. If their target is selected or already installed, emit a blocking conflict.
