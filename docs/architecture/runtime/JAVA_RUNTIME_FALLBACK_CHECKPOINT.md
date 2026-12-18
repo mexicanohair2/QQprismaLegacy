@@ -6,7 +6,8 @@
 **Base SHA:** ca9f06ffbd768a261913b4b8791a84550c901584
 **Feature branch:** runtime/java-runtime-fallback-20261218
 **Implementation commit:** 88dcefcd0122cc2c6af98e73f29dc29095dccdea
-**Implementation branch head inspected before this checkpoint-only refresh:** d4c2d65b6ae3e9723edd2c214ee3bbc9f495c8d3
+**Implementation branch head:** d4c2d65b6ae3e9723edd2c214ee3bbc9f495c8d3
+**Latest checkpoint branch head:** 7a07df5678710558ef540fdc474ab86b57ac99c7
 **Status:** needs_review
 
 ## Problem
@@ -40,9 +41,9 @@ The redundant second failure connection was removed. Existing successful-install
 - Confirmed the redundant direct failure connection in the runtime-download block is absent.
 - Confirmed `tryNextMajorJava()` retains its running-state guard and increments the compatible-major index.
 - Inspected `launcher/tasks/Task.cpp`: `Task::emitFailed()` sets `State::Failed` before emitting `failed`, confirming why the former handler order prevented fallback.
-- At the source-review point, GitHub compare against `develop` was 3 commits ahead, 0 behind. The checkpoint-only refresh added one documentation commit; compare then reported 4 commits ahead, 0 behind, with exactly two changed paths.
+- Latest GitHub compare against `develop`: 5 commits ahead, 0 behind; exactly two changed paths (`AutoInstallJava.cpp` and this checkpoint).
 - Current `develop` is confirmed at `ca9f06ffbd768a261913b4b8791a84550c901584`.
-- GitHub Actions lookup for the implementation head `d4c2d65b6ae3e9723edd2c214ee3bbc9f495c8d3` and the checkpoint refresh commit returned zero workflow runs.
+- GitHub Actions lookup for the latest branch head `7a07df5678710558ef540fdc474ab86b57ac99c7` returned zero workflow runs.
 - No CMake configure, compilation, CTest, Java metadata integration test or Windows runtime test was run.
 
 ## Regression-test investigation (2026-12-18)
@@ -66,7 +67,7 @@ Required cases once the integration boundary is approved:
 - The final behavior when all compatible Java downloads fail remains the existing fallback to the default Java path with warnings; this PR does not redefine that policy.
 - This does not audit or change loader installer-specific Java requirements.
 - No shared API, CMake/test registration, `develop`, `main`, Bedrock or other project area was changed.
-- PR #10 has a COMMENTED review, not an independent approval. Keep it Draft and unmerged.
+- PR #10 has one COMMENTED review, not an independent approval. Current GitHub PR metadata reports `mergeable: true`; no CI runs are associated with the latest head. Keep it Draft and unmerged.
 
 ## Next action
 
