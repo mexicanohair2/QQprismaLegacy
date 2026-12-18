@@ -101,6 +101,27 @@ private slots:
         QVERIFY(result.error().contains(QStringLiteral("file-count")));
     }
 
+    void refusesToCreatePartialFingerprintWhenByteLimitExceeded()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        QVERIFY(writeFile(root.filePath("payload.bin"), QByteArray(16, 'x')));
+
+        QQSystems::InstanceDNAScanOptions options;
+        options.maxTotalBytes = 8;
+        auto result = QQSystems::createInstanceDNAManifest(root.path(), "instance-1", {}, options);
+        QVERIFY(!result.has_value());
+        QVERIFY(result.error().contains(QStringLiteral("total-size")));
+    }
+
+    void rejectsEmptyInstanceId()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        auto result = QQSystems::createInstanceDNAManifest(root.path(), "  ");
+        QVERIFY(!result.has_value());
+    }
+
     void serializesSchemaAndFingerprint()
     {
         QTemporaryDir root;
